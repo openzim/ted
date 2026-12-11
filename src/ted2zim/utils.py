@@ -14,6 +14,8 @@ from ted2zim.constants import (
     REQUESTS_TIMEOUT,
     TOPICS_QUERY,
     TOPICS_QUERY_NAME,
+    TRANSCRIPT_QUERY,
+    TRANSCRIPT_QUERY_NAME,
     get_logger,
 )
 
@@ -23,17 +25,6 @@ logger = get_logger()
 def has_argument(arg_name, all_args):
     """whether --arg_name is specified in all_args"""
     return list(filter(lambda x: x.startswith(f"--{arg_name}"), all_args))
-
-
-def update_subtitles_list(video_id, language_list):
-    """adds `link` to each language dict containing the subtitle url"""
-
-    for language in language_list:
-        language["link"] = (
-            f"https://www.ted.com/talks/subtitles/id/{video_id}/lang/{language['languageCode']}"
-        )
-
-    return language_list
 
 
 def request_url(url, json_data=None, *, raise_for_status: bool = True):
@@ -160,23 +151,44 @@ class ProgressLogger:
 
 
 class WebVTT:
-    """TED JSON subtitles to WebVTT"""
+    """TED talk transcript to WebVTT"""
 
-    def __init__(self, url):
-        self.url = url
+    def __init__(self, video_id, language_code):
+        self.video_id = video_id
+        self.language_code = language_code
 
     def convert(self, offset):
-        """download and convert its URL to WebVTT text"""
-        req = request_url(self.url, raise_for_status=False)
+        """fetch the talk transcript and convert it to WebVTT text
 
-        if req.status_code == HTTPStatus.NOT_FOUND:
-            return None
-        try:
-            source_subtitles = req.json()
-        except json.JSONDecodeError:
+        None is returned when TED has no transcript in this language.
+        """
+
+        result_json = request_url(
+            GRAPHQL_URL,
+            {
+                "operationName": TRANSCRIPT_QUERY_NAME,
+                "query": TRANSCRIPT_QUERY,
+                "variables": {
+                    "id": str(self.video_id),
+                    "language": self.language_code,
+                },
+            },
+        ).json()
+        if errors := result_json.get("errors"):
+            # a failing query is a systemic problem, not a missing transcript ;
+            # log it loudly since it would otherwise look like TED simply has no
+            # subtitles for any talk
+            logger.error(
+                f"TED transcript of video {self.video_id} in {self.language_code} "
+                f"returned error(s): {errors}"
+            )
             return None
 
-        return self.json_to_vtt(source_subtitles, offset)
+        translation = (result_json.get("data") or {}).get("translation")
+        if not translation:
+            return None
+
+        return self.json_to_vtt(translation, offset)
 
     @staticmethod
     def miliseconds_to_human(miliseconds):
@@ -190,33 +202,33 @@ class WebVTT:
         return f"{hours:02}:{minutes:02}:{seconds:02}.{miliseconds:03}"
 
     @staticmethod
-    def json_to_vtt(json_subtitles, offset):
-        """WebVTT string from TED JSON subtitles list
+    def json_to_vtt(translation, offset):
+        """WebVTT string from a TED talk transcript
 
-        TED format: {"captions": [
-            {'duration': 1726,
-             'content': 'And more concretely,',
-             'startOfParagraph': False,
-             'startTime': 382083
-            },
+        TED format: {"paragraphs": [
+            {"cues": [
+                {'text': 'And more concretely,',
+                 'time': 382083,
+                 'endTime': 383809
+                },
+            ]},
         ]}
 
         https://en.wikipedia.org/wiki/WebVTT"""
 
         document = "WEBVTT\n\n"
-        if "captions" in json_subtitles:
-            for subtitle in json_subtitles["captions"]:
-                start_time = int(subtitle["startTime"]) + offset
-                duration = int(subtitle["duration"])
-                content = subtitle["content"].strip()
+        for paragraph in translation.get("paragraphs") or []:
+            for cue in paragraph.get("cues") or []:
+                start_time = int(cue["time"]) + offset
+                end_time = int(cue["endTime"]) + offset
 
                 document += (
                     WebVTT.miliseconds_to_human(start_time)
                     + " --> "
-                    + WebVTT.miliseconds_to_human(start_time + duration)
+                    + WebVTT.miliseconds_to_human(end_time)
                     + "\n"
                 )
-                document += content + "\n\n"
+                document += cue["text"].strip() + "\n\n"
         return document
 
 

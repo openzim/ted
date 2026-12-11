@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Fetch talk subtitles from TED's GraphQL transcript operation, the former subtitles endpoint has been retired, leaving every ZIM without any subtitle and with only `eng` in its language metadata (#301)
 - Use TED's new GraphQL talks index to list a topic's talks, the former search endpoint has been retired (#294)
 - Restore `ted2zim-multi --topics all` by listing topics from TED's GraphQL talks index (#296)
 - Support `all` as `--topics` value in `ted2zim` itself, as documented (#213)
