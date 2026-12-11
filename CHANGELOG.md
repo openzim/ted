@@ -5,19 +5,19 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (as of version 2.0.11).
 
-## Unreleased
+## [3.3.0] - 2026-12-11
 
 ### Changed
 
-- Upgrade Python dependencies: zimscraperlib 5.6.0, kiwixstorage 0.11.0, python-slugify 9.2.1, ruff 0.17.7, pyright 1.1.414, pytest 9.2.0, coverage 7.18.0, pre-commit 4.7.0, debugpy 1.8.22
-- Upgrade Docker base image to Debian 13 (trixie), which brings ffmpeg 7.1 instead of 5.1
-- Upgrade front-end assets: video.js 8.24.0, jQuery 4.1.0, Tom Select 2.7.0 and webp-hero 0.0.2 (whose bundle shrinks from 989 KB to 347 KB in every ZIM)
+- Upgrade Python dependencies: zimscraperlib 5.6.0, kiwixstorage 0.11.0, python-slugify 9.2.1, ruff 0.17.7, pyright 1.1.414, pytest 9.2.0, coverage 7.18.0, pre-commit 4.7.0, debugpy 1.8.22 (#306)
+- Upgrade Docker base image to Debian 13 (trixie), which brings ffmpeg 7.1 instead of 5.1 (#306)
+- Upgrade front-end assets: video.js 8.24.0, jQuery 4.1.0, Tom Select 2.7.0 and webp-hero 0.0.2 (whose bundle shrinks from 989 KB to 347 KB in every ZIM) (#306)
 
 ### Fixed
 
 - Fetch talk subtitles from TED's GraphQL transcript operation, the former subtitles endpoint has been retired, leaving every ZIM without any subtitle and with only `eng` in its language metadata (#301)
 - Use TED's new GraphQL talks index to list a topic's talks, the former search endpoint has been retired (#294)
-- Restore `ted2zim-multi --topics all` by listing topics from TED's GraphQL talks index (#296)
+- Restore `ted2zim-multi --topics all` by listing topics from TED's GraphQL talks index (#297)
 - Support `all` as `--topics` value in `ted2zim` itself, as documented (#213)
 - Log enumeration progress, with an estimated remaining time, while listing the talks of topics / a playlist / links (#299)
 
