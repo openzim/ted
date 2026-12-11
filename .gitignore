@@ -367,13 +367,13 @@ pyrightconfig.json
 
 
 # assets that we download
-src/ted2zim/templates/assets/videojs/
-src/ted2zim/templates/assets/jquery.min.js
-src/ted2zim/templates/assets/tomselect/
-src/ted2zim/templates/assets/ogvjs/
-src/ted2zim/templates/assets/videojs-ogvjs.js
-src/ted2zim/templates/assets/polyfills.js
-src/ted2zim/templates/assets/webp-hero.bundle.js
+scraper/src/ted2zim/templates/assets/videojs/
+scraper/src/ted2zim/templates/assets/jquery.min.js
+scraper/src/ted2zim/templates/assets/tomselect/
+scraper/src/ted2zim/templates/assets/ogvjs/
+scraper/src/ted2zim/templates/assets/videojs-ogvjs.js
+scraper/src/ted2zim/templates/assets/polyfills.js
+scraper/src/ted2zim/templates/assets/webp-hero.bundle.js
 
 # output and tmp dir
 output
@@ -381,3 +381,12 @@ tmp
 
 # ignore all vscode, this is not standard configuration in this place
 .vscode
+
+# UI build output, packaged with the scraper
+scraper/src/ted2zim/zimui/
+
+# parent README copied by hatch-openzim while building the scraper package
+/scraper/README.md
+
+# scraper outputs
+*.zim
