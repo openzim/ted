@@ -1,6 +1,15 @@
 import argparse
 
-from ted2zim.constants import ALL, MATCHING, NAME, NONE, SCRAPER, get_logger, set_debug
+from ted2zim.constants import (
+    ALL,
+    EXIT_CODE_BLOCKED,
+    MATCHING,
+    NAME,
+    NONE,
+    SCRAPER,
+    get_logger,
+    set_debug,
+)
 
 
 def main():
@@ -33,9 +42,9 @@ def main():
 
     parser.add_argument(
         "--locale",
-        help="The locale to use in the UI (can be iso language code / locale)",
+        help="Language of the user interface (iso language code / locale). By "
+        "default, it follows the language of the reader, falling back on English",
         dest="locale_name",
-        default="eng",
     )
 
     parser.add_argument(
@@ -65,9 +74,17 @@ def main():
 
     parser.add_argument(
         "--low-quality",
-        help="Re-encode video using stronger compression",
+        help="Re-encode video using stronger compression. Same as --quality low",
         action="store_true",
         default=False,
+    )
+
+    parser.add_argument(
+        "--quality",
+        help="Quality videos are re-encoded with, trading size for sharpness. "
+        "Defaults to high, or to low with --low-quality. There is no medium quality "
+        "for mp4",
+        choices=["low", "medium", "high"],
     )
 
     parser.add_argument(
@@ -152,7 +169,7 @@ def main():
 
     parser.add_argument(
         "--keep",
-        help="Don't remove build folder on start (for debug/devel)",
+        help="Don't remove the temporary folder at the end (for debug/devel)",
         default=False,
         action="store_true",
         dest="keep_build_dir",
@@ -167,6 +184,12 @@ def main():
         help="Maximum number of parallel threads to use",
         default=1,
         type=int,
+    )
+
+    parser.add_argument(
+        "--stats-filename",
+        help="Path to store the progress JSON file to",
+        dest="stats_filename",
     )
 
     parser.add_argument(
@@ -194,26 +217,37 @@ def main():
     set_debug(args.debug)
     logger = get_logger()
 
-    # local import so debug logging is configured before pulling in the heavy
+    if not args.subtitles_setting:
+        parser.error("--subtitles cannot take an empty string")
+
+    if not args.threads >= 1:
+        parser.error("--threads must be provided a positive integer")
+
+    if not 0 < args.language_threshold <= 1:
+        parser.error("--language-threshold must be between 0 and 1.")
+
+    if args.quality and args.low_quality and args.quality != "low":
+        parser.error("--low-quality and --quality contradict each other")
+
+    if args.video_format == "mp4" and args.quality == "medium":
+        parser.error("There is no medium quality for mp4, use low or high")
+
+    # local imports so debug logging is configured before pulling in the heavy
     # scraper module and its dependencies
     from ted2zim.scraper import Ted2Zim  # noqa: PLC0415
+    from ted2zim.ted.client import TedBlockedError  # noqa: PLC0415
 
     try:
-        if not args.subtitles_setting:
-            parser.error("--subtitles cannot take an empty string")
-
-        if not args.threads >= 1:
-            parser.error("--threads must be provided a positive integer")
-
-        if not 0 < args.language_threshold <= 1:
-            parser.error("--language-threshold must be between 0 and 1.")
-
         scraper = Ted2Zim(**dict(args._get_kwargs()))
         scraper.run()
+    except TedBlockedError as exc:
+        logger.error(f"FAILED. {exc}")
+        raise SystemExit(EXIT_CODE_BLOCKED) from None
     except Exception as exc:
+        # the traceback of a fatal error is always worth having: the run has to
+        # be started again anyway to get it otherwise
         logger.error(f"FAILED. An error occurred: {exc}")
-        if args.debug:
-            logger.exception(exc)
+        logger.exception(exc)
         raise SystemExit(1) from None
 
 

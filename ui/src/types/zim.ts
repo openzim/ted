@@ -1,0 +1,129 @@
+/**
+ * JSON files of the ZIM, as written by the scraper.
+ *
+ * This is the contract with scraper/src/ted2zim/schemas.py: change both sides
+ * together.
+ */
+
+export interface LanguageInfo {
+  /** TED code, e.g. "en" or "pt-br" */
+  code: string
+  /** name of the language in English */
+  name: string
+  /** name of the language in the language itself, empty if unknown */
+  endonym: string
+  rtl: boolean
+  talksCount: number
+}
+
+export interface PlaylistInfo {
+  id: string
+  title: string
+  description: string
+}
+
+/** config.json */
+export interface Config {
+  title: string
+  description: string
+  mode: 'topics' | 'playlist' | 'links'
+  playlist: PlaylistInfo | null
+  talksCount: number
+  /** languages of the talks, most used first */
+  languages: LanguageInfo[]
+  /** interface language forced when building the ZIM, null to follow the reader's */
+  uiLocale: string | null
+  autoplay: boolean
+  videoFormat: 'webm' | 'mp4'
+  scraper: string
+  date: string
+}
+
+export interface TopicInfo {
+  slug: string
+  name: string
+  talksCount: number
+}
+
+/** topics.json */
+export interface Topics {
+  topics: TopicInfo[]
+}
+
+export interface TalkPreview {
+  id: string
+  slug: string
+  /** in the talk's default language */
+  title: string
+  speaker: string
+  /** seconds */
+  duration: number
+  /** ISO date, empty if unknown */
+  publishedAt: string
+  views: number | null
+  audioLanguage: string
+  /** codes of the languages the title is available in */
+  languages: string[]
+  /** slugs of the topics */
+  topics: string[]
+}
+
+/** talks.json: most recently published first */
+export interface Talks {
+  talks: TalkPreview[]
+}
+
+/** titles/<language>.json */
+export interface Titles {
+  language: string
+  /** by talk ID */
+  titles: Record<string, string>
+}
+
+export interface SpeakerInfo {
+  name: string
+  description: string
+  bio: string
+  photoPath: string | null
+}
+
+export interface SubtitleInfo {
+  code: string
+  name: string
+  rtl: boolean
+  path: string
+}
+
+export interface TopicRef {
+  slug: string
+  name: string
+}
+
+export interface TalkTranslation {
+  title: string
+  description: string
+}
+
+/** talks/<slug>.json */
+export interface TalkDetail {
+  id: string
+  slug: string
+  speaker: string
+  speakers: SpeakerInfo[]
+  /** seconds */
+  duration: number
+  recordedOn: string
+  publishedAt: string
+  event: string
+  views: number | null
+  audioLanguage: string
+  defaultLanguage: string
+  /** by language code */
+  translations: Record<string, TalkTranslation>
+  topics: TopicRef[]
+  subtitles: SubtitleInfo[]
+  /** slugs of related talks which are in the ZIM */
+  related: string[]
+  videoPath: string
+  thumbnailPath: string | null
+}

@@ -1,45 +1,910 @@
+import json
+
 import pytest
+from conftest import make_video
 
-from ted2zim import scraper as ted_scraper
-from ted2zim.scraper import Ted2Zim
+from ted2zim import schemas
+from ted2zim import scraper as scraper_module
+from ted2zim.media.video import VideoError
+from ted2zim.output import FolderOutput
+from ted2zim.scraper import ProcessedTalk, Ted2Zim
+from ted2zim.talks import Talk
+from ted2zim.ted.client import TedBlockedError, TedNotFoundError
+from ted2zim.ted.models import Playlist, Translation
 
 
-class TopicsHolder:
-    """minimal stand-in for Ted2Zim, which needs a lot of setup to instantiate"""
+class FakeApi:
+    """Stands for TedApi, answering from what tests put in it"""
 
-    expand_all_topics = Ted2Zim.expand_all_topics
+    def __init__(self):
+        self.topic_names = ["art", "science"]
+        self.topics: dict[str, list[str]] = {}
+        self.playlists: dict[str, Playlist] = {}
+        self.videos: dict[str, object] = {}
+        self.translations: dict[str, dict[str, str]] = {}
+        self.translation_requests: list[tuple[str, list[str]]] = []
+        self.searches: list[str] = []
+        self.client = None
 
-    def __init__(self, topics):
-        self.topics = topics
+    def get_topic_names(self):
+        return self.topic_names
+
+    def search_topic(self, topic):
+        self.searches.append(topic)
+        yield from self.topics.get(topic, [])
+
+    def get_playlist(self, playlist_id):
+        if playlist_id not in self.playlists:
+            raise TedNotFoundError(f"TED has no playlist with ID {playlist_id}")
+        return self.playlists[playlist_id]
+
+    def get_videos(self, slugs):
+        for slug in slugs:
+            yield slug, self.videos.get(slug)
+
+    def get_translations(self, slug, languages):
+        self.translation_requests.append((slug, list(languages)))
+        known = self.translations.get(slug, {})
+        return {
+            language: Translation(
+                language=language, title=known[language], description=""
+            )
+            for language in languages
+            if language in known
+        }
 
 
 @pytest.fixture
-def all_topics(monkeypatch):
-    def _all_topics(topics):
-        monkeypatch.setattr(ted_scraper, "get_all_topics", lambda: topics)
+def zimui(tmp_path, monkeypatch):
+    """A built user interface, as tiny as can be"""
 
-    return _all_topics
+    folder = tmp_path / "zimui"
+    (folder / "assets").mkdir(parents=True)
+    (folder / "index.html").write_text(
+        "<html><head><title>TED</title></head><body></body></html>"
+    )
+    (folder / "assets" / "index.js").write_text("console.log('ui')")
+    # the illustration of the ZIM, which has to be a real 48x48 PNG
+    (folder / "favicon.png").write_bytes(
+        (scraper_module.ROOT_DIR.parents[2] / "ui/public/favicon.png").read_bytes()
+    )
+    monkeypatch.setattr(scraper_module, "ZIMUI_DIR", folder)
+    return folder
 
 
-def test_expand_all_topics(all_topics):
-    all_topics(["activism", "history", "science"])
-    holder = TopicsHolder(["all"])
-    holder.expand_all_topics()
-    assert holder.topics == ["activism", "history", "science"]
+@pytest.fixture
+def make_scraper(tmp_path):
+    def _make_scraper(**kwargs) -> tuple[Ted2Zim, FakeApi]:
+        options = {
+            "topics": None,
+            "playlist": None,
+            "links": None,
+            "name": "ted_mul_tests",
+            "output_dir": str(tmp_path / "output"),
+            "tmp_dir": str(tmp_path / "tmp"),
+            **kwargs,
+        }
+        scraper = Ted2Zim(**options)
+        # tests work on parts of a run, which all expect its folder to be there
+        scraper.create_build_dir()
+        api = FakeApi()
+        scraper.api = api  # pyright: ignore[reportAttributeAccessIssue]
+        return scraper, api
+
+    return _make_scraper
+
+
+def make_talk(
+    video_id="1", slug="jane_doe_a_talk", translations=None, subtitles=None, **kwargs
+) -> Talk:
+    return Talk(
+        video=make_video(video_id, slug, **kwargs),
+        translations={
+            language: Translation(
+                language=language,
+                title=f"{slug} in {language}",
+                description=f"About {slug} in {language}",
+            )
+            for language in (translations or ["en"])
+        },
+        subtitle_languages=subtitles or [],
+    )
+
+
+# ----------------------------------------------------------------------- options
 
 
 @pytest.mark.parametrize(
-    "topics",
+    "options,expected",
     [
-        pytest.param(["history"], id="single_topic"),
-        pytest.param(["history", "all"], id="all_among_others"),
-        pytest.param(["all", "all"], id="all_twice"),
-        pytest.param([], id="no_topic"),
+        pytest.param({}, "high", id="default"),
+        pytest.param({"low_quality": True}, "low", id="low_quality_flag"),
+        pytest.param({"quality": "medium"}, "medium", id="quality"),
+        pytest.param({"quality": "low", "low_quality": True}, "low", id="both_agree"),
     ],
 )
-def test_expand_all_topics_noop(all_topics, topics):
-    # only a sole "all" is a request for all topics, otherwise it is a topic name
-    all_topics(["activism", "history", "science"])
-    holder = TopicsHolder(list(topics))
-    holder.expand_all_topics()
-    assert holder.topics == topics
+def test_quality(make_scraper, options, expected):
+    scraper, _ = make_scraper(topics="science", **options)
+    assert scraper.quality == expected
+    assert scraper.videos.quality == expected
+
+
+def test_quality_contradiction(make_scraper):
+    with pytest.raises(ValueError, match="contradict"):
+        make_scraper(topics="science", low_quality=True, quality="high")
+
+
+def test_quality_not_available_for_format(make_scraper):
+    with pytest.raises(ValueError, match="no medium quality for mp4"):
+        make_scraper(topics="science", video_format="mp4", quality="medium")
+
+
+@pytest.mark.parametrize(
+    "locale_name,expected",
+    [
+        (None, None),
+        ("", None),
+        ("fr", "fr"),
+        ("fra", "fr"),
+        ("hin", "hi"),
+        ("xx_YY", "xx-yy"),
+    ],
+)
+def test_ui_locale(make_scraper, locale_name, expected):
+    scraper, _ = make_scraper(topics="science", locale_name=locale_name)
+    assert scraper.ui_locale == expected
+
+
+def test_mode(make_scraper):
+    assert make_scraper(topics="science")[0].mode == "topics"
+    assert make_scraper(playlist="171")[0].mode == "playlist"
+    assert make_scraper(links="https://ted.com/talks/a")[0].mode == "links"
+
+
+def test_tags_and_languages_are_parsed(make_scraper):
+    scraper, _ = make_scraper(
+        topics="science",
+        tags="one, two",
+        languages="fra, eng",
+        subtitles_setting="deu,ita",
+    )
+    assert scraper.tags == ["one", "two", "_category:ted", "ted", "_videos:yes"]
+    # a language comes with its regional variants
+    assert sorted(scraper.policy.languages) == ["en", "fr", "fr-ca"]
+    assert sorted(scraper.policy.subtitles) == ["de", "it"]
+
+
+def test_invalid_metadata_fails_early(make_scraper):
+    with pytest.raises(ValueError):
+        make_scraper(topics="science", description="x" * 100)
+    make_scraper(topics="science", description="x" * 100, disable_metadata_checks=True)
+
+
+# ----------------------------------------------------------------------- listing
+
+
+def test_list_slugs_of_links(make_scraper):
+    scraper, _ = make_scraper(
+        links="https://www.ted.com/talks/a_talk?language=fr, "
+        "https://example.com/nope,https://ted.com/talks/b_talk,"
+        "https://www.ted.com/talks/a_talk"
+    )
+    assert scraper.list_slugs() == ["a_talk", "b_talk"]
+
+
+def test_list_slugs_of_links_all_invalid(make_scraper):
+    scraper, _ = make_scraper(links="https://example.com/nope")
+    with pytest.raises(ValueError, match="No valid talk URL"):
+        scraper.list_slugs()
+
+
+def test_list_slugs_of_playlist(make_scraper):
+    scraper, api = make_scraper(playlist="171")
+    api.playlists["171"] = Playlist.model_validate(
+        {
+            "id": "171",
+            "title": " The most popular ",
+            "description": "Popular talks\n",
+            "videos": {"nodes": [{"slug": "a"}, {"slug": "b"}, {"slug": "a"}]},
+        }
+    )
+    assert scraper.list_slugs() == ["a", "b"]
+    assert scraper.playlist_info == schemas.PlaylistInfo(
+        id="171", title="The most popular", description="Popular talks"
+    )
+
+
+def test_list_slugs_of_unknown_playlist(make_scraper):
+    scraper, _ = make_scraper(playlist="999")
+    with pytest.raises(ValueError, match="Wrong playlist ID"):
+        scraper.list_slugs()
+
+
+def test_list_slugs_of_empty_playlist(make_scraper):
+    scraper, api = make_scraper(playlist="171")
+    api.playlists["171"] = Playlist.model_validate({"id": "171", "videos": None})
+    with pytest.raises(ValueError, match="No videos found"):
+        scraper.list_slugs()
+
+
+def test_list_slugs_of_topics(make_scraper):
+    scraper, api = make_scraper(topics="science,augmented+reality,nothing")
+    api.topics = {"science": ["a", "b"], "augmented reality": ["b", "c"]}
+    assert scraper.list_slugs() == ["a", "b", "c"]
+    # pluses stand for spaces
+    assert api.searches == ["science", "augmented reality", "nothing"]
+    # topics without talk are forgotten
+    assert scraper.topics == ["science", "augmented+reality"]
+
+
+def test_list_slugs_of_no_topic_with_talks(make_scraper):
+    scraper, _ = make_scraper(topics="nothing")
+    with pytest.raises(ValueError, match="No talk found for any topic"):
+        scraper.list_slugs()
+
+
+def test_all_topics_are_expanded(make_scraper):
+    scraper, api = make_scraper(topics="all")
+    api.topics = {"art": ["a"], "science": ["b"]}
+    assert scraper.list_slugs() == ["a", "b"]
+    assert scraper.topics == ["art", "science"]
+
+
+@pytest.mark.parametrize("topics", ["history", "history,all", "all,all"])
+def test_all_is_only_special_alone(make_scraper, topics):
+    scraper, _ = make_scraper(topics=topics)
+    scraper.expand_all_topics()
+    assert scraper.topics == topics.split(",")
+
+
+# ------------------------------------------------------------------------- talks
+
+
+def test_build_talk_reuses_what_it_has(make_scraper):
+    scraper, api = make_scraper(topics="science")
+    talk = scraper.build_talk(make_video(languages=[], title="A talk"))
+    assert talk is not None
+    assert list(talk.translations) == ["en"]
+    assert talk.title == "A talk"
+    # nothing more to ask
+    assert api.translation_requests == []
+
+
+def test_build_talk_asks_for_other_languages(make_scraper):
+    scraper, api = make_scraper(topics="science", subtitles_setting="all")
+    api.translations["jane_doe_a_talk"] = {"fr": "Un exposé", "de": "Ein Vortrag"}
+    talk = scraper.build_talk(make_video(languages=["en", "fr", "de", "it"]))
+    assert talk is not None
+    assert api.translation_requests == [("jane_doe_a_talk", ["fr", "de", "it"])]
+    # Italian is announced by TED but could not be had
+    assert list(talk.translations) == ["en", "fr", "de"]
+    assert talk.translations["fr"].title == "Un exposé"
+    assert talk.subtitle_languages == ["en", "fr", "de", "it"]
+
+
+def test_build_talk_keeps_wanted_languages_only(make_scraper):
+    scraper, api = make_scraper(topics="science", languages="fr", subtitles_enough=True)
+    api.translations["jane_doe_a_talk"] = {"fr": "Un exposé"}
+    talk = scraper.build_talk(make_video(languages=["en", "fr", "de"]))
+    assert talk is not None
+    assert api.translation_requests == [("jane_doe_a_talk", ["fr"])]
+    assert list(talk.translations) == ["fr"]
+    assert talk.default_language == "fr"
+    assert talk.subtitle_languages == ["fr"]
+
+
+def test_build_talk_drops_unwanted_talks(make_scraper):
+    scraper, api = make_scraper(topics="science", languages="fr")
+    assert scraper.build_talk(make_video(languages=["en", "fr"])) is None
+    assert api.translation_requests == []
+
+
+def test_build_talks_skips_unknown_talks(make_scraper):
+    scraper, api = make_scraper(topics="science")
+    api.videos = {"a": make_video("1", "a", languages=[])}
+    talks = scraper.build_talks(["a", "gone"])
+    assert [talk.slug for talk in talks] == ["a"]
+
+
+# ---------------------------------------------------------------------- metadata
+
+
+@pytest.mark.parametrize(
+    "options,title,description",
+    [
+        pytest.param(
+            {"topics": "augmented+reality"},
+            "Augmented reality from TED",
+            "A selection of augmented reality videos from TED",
+            id="one_topic",
+        ),
+        pytest.param(
+            {"topics": " personal branding"},
+            "Personal branding from TED",
+            "A selection of personal branding videos from TED",
+            id="padded_topic",
+        ),
+        pytest.param(
+            {"topics": "art,science"},
+            "TED Collection",
+            "A selection of TED videos from several topics",
+            id="several_topics",
+        ),
+        pytest.param(
+            {"links": "https://ted.com/talks/a"},
+            "TED Talks Selection",
+            "A custom selection of TED talks",
+            id="links",
+        ),
+        pytest.param(
+            {"topics": "art", "title": "Mine", "description": "My own"},
+            "Mine",
+            "My own",
+            id="user_provided",
+        ),
+    ],
+)
+def test_compute_metadata(make_scraper, options, title, description):
+    scraper, _ = make_scraper(**options)
+    scraper.compute_metadata()
+    assert scraper.title == title
+    assert scraper.description == description
+
+
+def test_compute_metadata_of_playlist(make_scraper):
+    scraper, _ = make_scraper(playlist="171")
+    scraper.playlist_info = schemas.PlaylistInfo(
+        id="171", title="The most popular", description="Popular talks. " * 20
+    )
+    scraper.compute_metadata()
+    assert scraper.title == "The most popular"
+    # too long for a description: shortened, and kept whole as long description
+    assert len(scraper.description) <= 80
+    assert scraper.long_description.startswith("Popular talks. Popular talks.")
+
+
+def test_compute_zim_languages(make_scraper):
+    scraper, _ = make_scraper(topics="science", language_threshold=0.5)
+    talks = [
+        make_talk("1", "a", native_language="en", subtitles=["en", "fr", "zh-cn"]),
+        make_talk("2", "b", native_language="en", subtitles=["en", "fr", "zh-tw"]),
+        make_talk("3", "c", native_language="es", subtitles=["es", "fr", "de"]),
+        make_talk("4", "d", native_language="en", subtitles=["fr"]),
+    ]
+    # en: 3 audio + 2 subtitles = 32 ; fr: 4 subtitles = 4 ; es, de and each
+    # Chinese variant are in less than half of the talks
+    assert scraper.compute_zim_languages(talks) == ["eng", "fra"]
+
+
+def test_compute_zim_languages_merges_variants(make_scraper):
+    scraper, _ = make_scraper(topics="science", language_threshold=0.5)
+    talks = [
+        make_talk("1", "a", native_language="en", subtitles=["zh-cn", "zh-tw"]),
+        make_talk("2", "b", native_language="en", subtitles=["zh-cn", "zh-tw"]),
+    ]
+    assert scraper.compute_zim_languages(talks) == ["eng", "zho"]
+
+
+def test_compute_zim_languages_threshold_is_inclusive(make_scraper):
+    scraper, _ = make_scraper(topics="science", language_threshold=0.5)
+    talks = [
+        make_talk("1", "a", native_language="en", subtitles=["fr"]),
+        make_talk("2", "b", native_language="en"),
+    ]
+    assert scraper.compute_zim_languages(talks) == ["eng", "fra"]
+
+
+def test_compute_zim_languages_none_left(make_scraper):
+    scraper, _ = make_scraper(topics="science", language_threshold=1)
+    talks = [
+        make_talk("1", "a", native_language="en"),
+        make_talk("2", "b", native_language="fr"),
+    ]
+    with pytest.raises(ValueError, match="language-threshold"):
+        scraper.compute_zim_languages(talks)
+
+
+# ------------------------------------------------------------------------ output
+
+
+def test_add_user_interface(make_scraper, zimui, tmp_path):
+    scraper, _ = make_scraper(topics="science", title="Science & <more>")
+    output = FolderOutput(tmp_path / "zim")
+    scraper.add_user_interface(output)
+    html = (tmp_path / "zim" / "index.html").read_text()
+    assert "<title>Science &amp; &lt;more&gt;</title>" in html
+    assert (tmp_path / "zim" / "assets" / "index.js").exists()
+    assert (tmp_path / "zim" / "favicon.png").exists()
+    # source files are left alone
+    assert "<title>TED</title>" in (zimui / "index.html").read_text()
+
+
+def processed(talk: Talk, **kwargs) -> ProcessedTalk:
+    return ProcessedTalk(
+        talk=talk,
+        has_thumbnail=kwargs.get("has_thumbnail", True),
+        speaker_photos=kwargs.get("speaker_photos", ["speakers/jane_doe.webp"]),
+        subtitle_languages=kwargs.get("subtitle_languages", []),
+    )
+
+
+def test_add_listings(make_scraper, tmp_path):
+    scraper, _ = make_scraper(
+        topics="science", title="Tests", description="A ZIM", autoplay=True
+    )
+    older = make_talk(
+        "1",
+        "older",
+        translations=["en", "fr"],
+        languages=["en", "fr", "ar"],
+        topics=["science", "art"],
+        related=["newer", "not_in_zim"],
+        published_at="2019-01-01T00:00:00Z",
+    )
+    newer = make_talk(
+        "2",
+        "newer",
+        translations=["es"],
+        native_language="es",
+        languages=[],
+        topics=["science"],
+        published_at="2021-06-01T00:00:00Z",
+    )
+    undated = make_talk("3", "undated", published_at=None, topics=["art"])
+    folder = tmp_path / "zim"
+    scraper.add_listings(
+        [
+            processed(older, subtitle_languages=["fr", "ar"]),
+            processed(undated, has_thumbnail=False, speaker_photos=[None]),
+            processed(newer),
+        ],
+        FolderOutput(folder),
+    )
+
+    config = schemas.Config.model_validate_json((folder / "config.json").read_text())
+    assert config.title == "Tests"
+    assert config.mode == "topics"
+    assert config.playlist is None
+    assert config.talks_count == 3
+    assert config.autoplay is True
+    assert config.video_format == "webm"
+    assert config.ui_locale is None
+    # most used first
+    assert [(lang.code, lang.talks_count) for lang in config.languages] == [
+        ("en", 2),
+        ("es", 1),
+        ("fr", 1),
+    ]
+    french = config.languages[2]
+    # TED's own naming when it has it, ISO tables otherwise
+    assert (french.name, french.endonym) == ("Name of fr", "Endonym of fr")
+    assert config.languages[1].name == "Spanish"
+
+    talks = schemas.Talks.model_validate_json((folder / "talks.json").read_text())
+    # most recent first, undated last
+    assert [talk.slug for talk in talks.talks] == ["newer", "older", "undated"]
+    preview = talks.talks[1]
+    assert preview.title == "older in en"
+    assert preview.speaker == "Jane Doe"
+    assert preview.published_at == "2019-01-01"
+    assert preview.languages == ["en", "fr"]
+    assert preview.topics == ["science", "art"]
+    assert talks.talks[2].published_at == ""
+
+    topics = schemas.Topics.model_validate_json((folder / "topics.json").read_text())
+    assert [(topic.slug, topic.talks_count) for topic in topics.topics] == [
+        ("art", 2),
+        ("science", 2),
+    ]
+
+    titles = schemas.Titles.model_validate_json(
+        (folder / "titles" / "fr.json").read_text()
+    )
+    assert titles == schemas.Titles(language="fr", titles={"1": "older in fr"})
+    assert {path.stem for path in (folder / "titles").iterdir()} == {
+        "en",
+        "es",
+        "fr",
+    }
+
+    detail = schemas.TalkDetail.model_validate_json(
+        (folder / "talks" / "older.json").read_text()
+    )
+    assert detail.default_language == "en"
+    assert detail.translations["fr"].title == "older in fr"
+    assert detail.video_path == "videos/1/video.webm"
+    assert detail.thumbnail_path == "videos/1/thumbnail.webp"
+    assert detail.related == ["newer"]
+    assert detail.event == "TED2020"
+    assert detail.recorded_on == "2020-02-03"
+    assert [topic.name for topic in detail.topics] == ["science", "art"]
+    assert detail.speakers == [
+        schemas.SpeakerInfo(
+            name="Jane Doe",
+            description="Scientist",
+            bio="Jane Doe studies things.",
+            photo_path="speakers/jane_doe.webp",
+        )
+    ]
+    assert [
+        (subtitle.code, subtitle.name, subtitle.rtl, subtitle.path)
+        for subtitle in detail.subtitles
+    ] == [
+        ("fr", "Endonym of fr", False, "videos/1/subs/fr.vtt"),
+        ("ar", "Endonym of ar", True, "videos/1/subs/ar.vtt"),
+    ]
+
+    bare = schemas.TalkDetail.model_validate_json(
+        (folder / "talks" / "undated.json").read_text()
+    )
+    assert bare.thumbnail_path is None
+    assert bare.speakers[0].photo_path is None
+
+    # keys are camelCase in files
+    raw = json.loads((folder / "talks" / "older.json").read_text())
+    assert "defaultLanguage" in raw
+    assert "photoPath" in raw["speakers"][0]
+
+
+# ------------------------------------------------------------------ processing
+
+
+class FakeVideos:
+    """Stands for VideoFetcher: fails for the talks it is told to"""
+
+    def __init__(self, failing=None, blocked=None):
+        self.failing = failing or set()
+        self.blocked = blocked or set()
+        self.fetched = []
+
+    def fetch(self, talk, work_dir):
+        self.fetched.append(talk.slug)
+        if talk.slug in self.blocked:
+            raise TedBlockedError("TED keeps refusing our requests")
+        if talk.slug in self.failing:
+            raise VideoError("no source could be downloaded")
+        path = work_dir / "video.webm"
+        path.write_bytes(b"video")
+        return path
+
+
+class FakeImages:
+    def __init__(self):
+        self.speakers = []
+
+    def fetch_thumbnail(self, talk_id, url, dst_path):  # noqa: ARG002
+        if talk_id == "666":
+            raise OSError("not an image")
+        dst_path.write_bytes(b"thumbnail")
+        return dst_path
+
+    def fetch_speaker_photo(self, speaker_key, url, dst_path):  # noqa: ARG002
+        self.speakers.append(speaker_key)
+        dst_path.write_bytes(b"photo")
+        return dst_path
+
+
+def test_process_talks(make_scraper, tmp_path):
+    scraper, _ = make_scraper(topics="science", threads=2)
+    scraper.videos = FakeVideos(failing={"broken"})  # pyright: ignore[reportAttributeAccessIssue]
+    images = FakeImages()
+    scraper.images = images  # pyright: ignore[reportAttributeAccessIssue]
+    talks = [
+        make_talk("1", "first"),
+        make_talk("2", "broken"),
+        make_talk("666", "no_picture"),
+        make_talk("4", "last"),
+    ]
+    folder = tmp_path / "zim"
+    result = scraper.process_talks(talks, FolderOutput(folder))
+
+    # in listing order, without the one which failed
+    assert [item.talk.slug for item in result] == ["first", "no_picture", "last"]
+    assert scraper.failures == {"broken": "no source could be downloaded"}
+    assert (folder / "videos/1/video.webm").read_bytes() == b"video"
+    assert (folder / "videos/1/thumbnail.webp").exists()
+    assert not (folder / "videos/2").exists()
+    # a talk is kept without its picture
+    assert result[1].has_thumbnail is False
+    assert not (folder / "videos/666/thumbnail.webp").exists()
+    # the same speaker gave all talks: one photo, fetched once
+    assert images.speakers == ["jane_doe"]
+    assert {tuple(item.speaker_photos) for item in result} == {
+        ("speakers/jane_doe.webp",)
+    }
+    assert (folder / "speakers/jane_doe.webp").exists()
+    # no file is left behind
+    assert not [path for path in scraper.work_dir.rglob("*") if path.is_file()]
+
+
+def test_process_talks_stops_when_blocked(make_scraper, tmp_path):
+    scraper, _ = make_scraper(topics="science", threads=1)
+    videos = FakeVideos(blocked={"second"})
+    scraper.videos = videos  # pyright: ignore[reportAttributeAccessIssue]
+    scraper.images = FakeImages()  # pyright: ignore[reportAttributeAccessIssue]
+    talks = [
+        make_talk(str(index), slug)
+        for index, slug in enumerate(["first", "second", "third", "fourth"], start=1)
+    ]
+    with pytest.raises(TedBlockedError):
+        scraper.process_talks(talks, FolderOutput(tmp_path / "zim"))
+    # talks waiting for their turn were not started
+    assert "fourth" not in videos.fetched
+
+
+def test_speaker_without_photo(make_scraper, tmp_path):
+    scraper, _ = make_scraper(topics="science")
+    images = FakeImages()
+    scraper.images = images  # pyright: ignore[reportAttributeAccessIssue]
+    speaker = make_video().speakers[0]
+    speaker.photo_url = "-"
+    output = FolderOutput(tmp_path / "zim")
+    assert scraper._add_speaker_photo(speaker, tmp_path, output) is None
+    assert images.speakers == []
+
+
+# --------------------------------------------------------------------------- run
+
+
+def prepare_run(scraper, api):
+    api.topics = {"science": ["first", "second"]}
+    api.videos = {
+        "first": make_video("1", "first", languages=[]),
+        "second": make_video("2", "second", languages=[]),
+    }
+    scraper.videos = FakeVideos(failing={"second"})
+    scraper.images = FakeImages()
+
+
+@pytest.mark.usefixtures("zimui")
+def test_run_without_zim(make_scraper, tmp_path):
+    scraper, api = make_scraper(
+        topics="science", no_zim=True, stats_filename=str(tmp_path / "stats.json")
+    )
+    prepare_run(scraper, api)
+    scraper.run()
+
+    folder = scraper.build_dir / "zim"
+    assert (folder / "index.html").exists()
+    assert (folder / "videos/1/video.webm").exists()
+    config = schemas.Config.model_validate_json((folder / "config.json").read_text())
+    assert config.talks_count == 1
+    assert config.title == "Science from TED"
+    assert scraper.failures == {"second": "no source could be downloaded"}
+    assert scraper.zim_languages == ["eng"]
+    assert json.loads((tmp_path / "stats.json").read_text()) == {
+        "done": 1000,
+        "total": 1000,
+    }
+
+
+@pytest.mark.usefixtures("zimui")
+def test_run_makes_a_zim(make_scraper, tmp_path):
+    from zimscraperlib.zim import Archive  # noqa: PLC0415
+
+    scraper, api = make_scraper(topics="science", fname="tests_{period}.zim")
+    prepare_run(scraper, api)
+    scraper.run()
+
+    (fpath,) = (tmp_path / "output").glob("tests_20*.zim")
+    zim = Archive(fpath)
+    assert zim.get_text_metadata("Title") == "Science from TED"
+    assert zim.get_text_metadata("Language") == "eng"
+    assert zim.main_entry.get_item().path == "index.html"
+    assert zim.get_item("talks/first.json").mimetype == "application/json"
+    assert zim.get_item("videos/1/video.webm").mimetype == "video/webm"
+    assert zim.get_item("index/first").mimetype == "text/html"
+    # temporary files are gone
+    assert not scraper.build_dir.exists()
+
+
+@pytest.mark.usefixtures("zimui")
+def test_run_fails_when_no_talk_makes_it(make_scraper, tmp_path):
+    scraper, api = make_scraper(topics="science")
+    prepare_run(scraper, api)
+    scraper.videos = FakeVideos(failing={"first", "second"})  # pyright: ignore[reportAttributeAccessIssue]
+    with pytest.raises(RuntimeError, match="No talk could be fetched"):
+        scraper.run()
+    # no half-baked ZIM is left
+    assert not list((tmp_path / "output").glob("*.zim"))
+
+
+@pytest.mark.usefixtures("zimui")
+def test_run_fails_when_no_talk_matches_languages(make_scraper):
+    scraper, api = make_scraper(topics="science", languages="fr")
+    prepare_run(scraper, api)
+    with pytest.raises(ValueError, match="language"):
+        scraper.run()
+
+
+def test_run_needs_the_user_interface(make_scraper, tmp_path, monkeypatch):
+    monkeypatch.setattr(scraper_module, "ZIMUI_DIR", tmp_path / "missing")
+    scraper, _ = make_scraper(topics="science")
+    with pytest.raises(OSError, match="User interface is missing"):
+        scraper.run()
+
+
+# ------------------------------------------------------- found by code review
+
+
+def test_unknown_language_is_an_error(make_scraper):
+    # ignoring it would turn "only Klingon" into "everything"
+    with pytest.raises(ValueError, match="Unknown language: 'xyz'"):
+        make_scraper(topics="science", languages="fra,xyz")
+    with pytest.raises(ValueError, match="Unknown language: 'xyz'"):
+        make_scraper(topics="science", subtitles_setting="xyz")
+
+
+def test_nothing_is_left_on_disk_when_the_run_cannot_start(tmp_path, monkeypatch):
+    monkeypatch.setattr(scraper_module, "ZIMUI_DIR", tmp_path / "missing")
+    scraper = Ted2Zim(
+        topics="science",
+        playlist=None,
+        links=None,
+        name="ted_mul_tests",
+        output_dir=str(tmp_path / "output"),
+        tmp_dir=str(tmp_path / "tmp"),
+    )
+    with pytest.raises(OSError, match="User interface is missing"):
+        scraper.run()
+    assert not (tmp_path / "tmp").exists()
+
+
+@pytest.mark.usefixtures("zimui")
+def test_keep_keeps_the_temporary_folder(make_scraper):
+    scraper, api = make_scraper(topics="science", keep_build_dir=True)
+    prepare_run(scraper, api)
+    scraper.run()
+    assert scraper.build_dir.is_dir()
+
+
+def test_build_talk_without_told_language(make_scraper):
+    scraper, _ = make_scraper(topics="science")
+    talk = scraper.build_talk(
+        make_video(language="", native_language="es", languages=[])
+    )
+    assert talk is not None
+    # no nameless language in the ZIM
+    assert list(talk.translations) == ["es"]
+
+
+def test_describing_talks_is_a_phase_of_its_own(make_scraper):
+    scraper, api = make_scraper(topics="science")
+    api.videos = {
+        "a": make_video("1", "a", languages=[]),
+        "b": make_video("2", "b", languages=[]),
+    }
+    scraper.progress.start_phase("Describing talks", 3, share=(0.0, 1.0))
+    talks = scraper.build_talks(["a", "gone", "b"])
+    # in listing order, whatever the order answers came in
+    assert [talk.slug for talk in talks] == ["a", "b"]
+    # every talk listed counts, kept or not
+    assert scraper.progress.done == 3
+
+
+def test_many_failures_in_a_row_mean_we_are_blocked(
+    make_scraper, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(scraper_module, "MAX_CONSECUTIVE_FAILURES", 3)
+    scraper, _ = make_scraper(topics="science", threads=1)
+    slugs = ["ok", "bad1", "bad2", "bad3", "never"]
+    videos = FakeVideos(failing={"bad1", "bad2", "bad3"})
+    scraper.videos = videos  # pyright: ignore[reportAttributeAccessIssue]
+    scraper.images = FakeImages()  # pyright: ignore[reportAttributeAccessIssue]
+    talks = [make_talk(str(index), slug) for index, slug in enumerate(slugs)]
+    with pytest.raises(TedBlockedError, match="3 talks failed in a row"):
+        scraper.process_talks(talks, FolderOutput(tmp_path / "zim"))
+
+
+def test_scattered_failures_do_not_stop_the_run(make_scraper, tmp_path, monkeypatch):
+    monkeypatch.setattr(scraper_module, "MAX_CONSECUTIVE_FAILURES", 2)
+    scraper, _ = make_scraper(topics="science", threads=1)
+    slugs = ["bad1", "ok1", "bad2", "ok2", "bad3"]
+    scraper.videos = FakeVideos(failing={"bad1", "bad2", "bad3"})  # pyright: ignore[reportAttributeAccessIssue]
+    scraper.images = FakeImages()  # pyright: ignore[reportAttributeAccessIssue]
+    talks = [make_talk(str(index), slug) for index, slug in enumerate(slugs)]
+    result = scraper.process_talks(talks, FolderOutput(tmp_path / "zim"))
+    assert [item.talk.slug for item in result] == ["ok1", "ok2"]
+    assert len(scraper.failures) == 3
+
+
+def test_speaker_photo_is_tried_again_after_a_failure(make_scraper, tmp_path):
+    scraper, _ = make_scraper(topics="science")
+
+    class FlakyImages(FakeImages):
+        def fetch_speaker_photo(self, speaker_key, url, dst_path):
+            if not self.speakers:
+                self.speakers.append(speaker_key)
+                raise OSError("connection reset")
+            return super().fetch_speaker_photo(speaker_key, url, dst_path)
+
+    images = FlakyImages()
+    scraper.images = images  # pyright: ignore[reportAttributeAccessIssue]
+    speaker = make_video().speakers[0]
+    output = FolderOutput(tmp_path / "zim")
+    assert scraper._add_speaker_photo(speaker, tmp_path, output) is None
+    assert (
+        scraper._add_speaker_photo(speaker, tmp_path, output)
+        == "speakers/jane_doe.webp"
+    )
+    # and is not fetched a third time
+    assert (
+        scraper._add_speaker_photo(speaker, tmp_path, output)
+        == "speakers/jane_doe.webp"
+    )
+    assert images.speakers == ["jane_doe", "jane_doe"]
+
+
+def test_blockage_while_fetching_pictures_stops_the_run(make_scraper, tmp_path):
+    scraper, _ = make_scraper(topics="science")
+
+    class BlockedImages(FakeImages):
+        def fetch_thumbnail(self, talk_id, url, dst_path):  # noqa: ARG002
+            raise TedBlockedError("TED keeps refusing our requests")
+
+    scraper.images = BlockedImages()  # pyright: ignore[reportAttributeAccessIssue]
+    with pytest.raises(TedBlockedError):
+        scraper._add_thumbnail(make_talk(), tmp_path, FolderOutput(tmp_path / "zim"))
+
+
+class SubtitlesApi(FakeApi):
+    def __init__(self, texts):
+        super().__init__()
+        self.texts = texts
+
+    def get_hls_metadata(self, url):  # noqa: ARG002
+        from ted2zim.ted.models import HlsMetadata  # noqa: PLC0415
+
+        return HlsMetadata.model_validate(
+            {
+                "subtitles": [
+                    {"code": code, "webvtt": f"https://example.com/{code}.vtt"}
+                    for code in self.texts
+                ]
+            }
+        )
+
+    @property
+    def client(self):
+        return self
+
+    @client.setter
+    def client(self, value):
+        pass
+
+    def get_text(self, url):
+        answer = self.texts[url.rsplit("/", 1)[-1].removesuffix(".vtt")]
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+
+def test_add_subtitles(make_scraper, tmp_path):
+    scraper, _ = make_scraper(topics="science")
+    scraper.api = SubtitlesApi({"en": "WEBVTT\n\nHello", "fr": "not a subtitle"})  # pyright: ignore[reportAttributeAccessIssue]
+    folder = tmp_path / "zim"
+    talk = make_talk("42", subtitles=["en", "fr", "de"])
+    # only what could be had is announced to the interface
+    assert scraper._add_subtitles(talk, FolderOutput(folder)) == ["en"]
+    assert (folder / "videos/42/subs/en.vtt").read_text() == "WEBVTT\n\nHello"
+    assert not (folder / "videos/42/subs/fr.vtt").exists()
+
+
+def test_add_subtitles_without_any_wanted_or_published(make_scraper, tmp_path):
+    scraper, _ = make_scraper(topics="science")
+    output = FolderOutput(tmp_path / "zim")
+    assert scraper._add_subtitles(make_talk(subtitles=[]), output) == []
+    no_stream = make_talk(subtitles=["en"], videoPlayerData={"resources": None})
+    assert scraper._add_subtitles(no_stream, output) == []
+
+
+def test_add_subtitles_failure_keeps_the_talk(make_scraper, tmp_path):
+    scraper, _ = make_scraper(topics="science")
+
+    class BrokenApi(FakeApi):
+        def get_hls_metadata(self, url):  # noqa: ARG002
+            raise OSError("connection reset")
+
+    scraper.api = BrokenApi()  # pyright: ignore[reportAttributeAccessIssue]
+    talk = make_talk(subtitles=["en"])
+    assert scraper._add_subtitles(talk, FolderOutput(tmp_path / "zim")) == []

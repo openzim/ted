@@ -7,15 +7,11 @@ name = "ted2zim"
 requires-python = ">=3.14,<3.15"
 description = "Make ZIM file from TED Talks"
 dependencies = [
-  # 3.0+ is held back by botocore (via kiwixstorage -> boto3), which requires
-  # python-dateutil<3.0.0
-  "python-dateutil==2.9.0.post0",
   "zimscraperlib==5.6.0",
   "requests==2.34.2",
-  "beautifulsoup4==4.15.0",
-  "Jinja2==3.1.6",
   "kiwixstorage==0.11.0",
   "pif==0.8.2",
+  "pydantic==2.14.4",
   "python-slugify==9.2.1",
   "yt-dlp", # yt-dlp should be updated as frequently as possible
 ]
@@ -28,9 +24,6 @@ allow-direct-references = true
 kind = "scraper"
 additional-keywords = ["ted"]
 readme = "../README.md"
-
-[tool.hatch.build.hooks.openzim-build]
-dependencies = [ "zimscraperlib==5.6.0"] # required for fix_ogv_dist
 
 [project.optional-dependencies]
 scripts = [
@@ -62,7 +55,6 @@ path = "src/ted2zim/__about__.py"
 [tool.hatch.build.targets.wheel]
 packages = ["src/ted2zim"]
 artifacts = [
-  "src/ted2zim/templates/assets/**",
   "src/ted2zim/zimui/**",
 ]
 

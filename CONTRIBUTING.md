@@ -29,12 +29,14 @@ All commands are run from `ui/`, with Node.js 26.
 
 ```bash
 npm ci                # install dependencies
-npm run dev           # development server with hot reload
+npm run dev           # development server with hot reload, see below
 npm run test:unit     # unit tests
 npm run lint          # fix lint issues
 npm run format        # fix formatting
 npm run build         # type check and build into the scraper package
 ```
+
+The development server needs talks to show. Run the scraper with `--no-zim --keep`: instead of a ZIM, it writes the files a ZIM would hold in a `zim` folder of its temporary folder, whose path it logs. Copy the content of that folder, but `index.html` and `assets`, into `ui/public` (which is not versioned).
 
 ## Translations
 

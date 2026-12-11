@@ -101,7 +101,7 @@ jobs:
   run-integration-tests:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    # runs scrape ted.com for real and share an optimization cache: one at a time
+    # runs scrape ted.com for real: a new push makes the previous run pointless
     concurrency:
       group: integration-tests-${{ github.ref }}
       cancel-in-progress: true
@@ -125,7 +125,7 @@ jobs:
             --name ted_mul_tests \
             --title "TED tests" \
             --description "TED talks for integration tests" \
-            --low-quality --format webm --subtitles all \
+            --low-quality --format webm --subtitles all --threads 4 \
             --optimization-cache "$OPTIMIZATION_CACHE_URL" \
             --output /output --zim-file ted_tests.zim || EXIT_CODE=$?
           sudo chown -R "$(id -u -n):$(id -g -n)" "$PWD/output"

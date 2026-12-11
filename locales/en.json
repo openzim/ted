@@ -3,11 +3,13 @@
 		"authors": []
 	},
 	"app": {
-		"name": "TED Talks",
 		"loadFailure": "This content could not be loaded."
 	},
 	"notFound": {
 		"title": "Page not found",
 		"backHome": "Back to all talks"
+	},
+	"talk": {
+		"notFound": "This talk could not be found"
 	}
 }

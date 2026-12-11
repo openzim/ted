@@ -1,6 +1,7 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import HomeView from '@/views/HomeView.vue'
 import NotFoundView from '@/views/NotFoundView.vue'
+import TalkView from '@/views/TalkView.vue'
 
 // Hash history: a ZIM has no server able to rewrite URLs to index.html
 const router = createRouter({
@@ -10,6 +11,12 @@ const router = createRouter({
       path: '/',
       name: 'home',
       component: HomeView
+    },
+    {
+      path: '/talks/:slug',
+      name: 'talk',
+      component: TalkView,
+      props: true
     },
     {
       path: '/:pathMatch(.*)*',

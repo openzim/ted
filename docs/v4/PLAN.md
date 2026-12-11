@@ -30,6 +30,9 @@ prepared, nothing merged to `main`, nothing tagged, nothing published.
   made, with the alternative that was rejected.
 - Anything that could not be verified is recorded in
   [UNVERIFIED.md](UNVERIFIED.md), not silently assumed.
+- The ZIM validating each work package is kept locally, outside of git, in
+  `output/v4-evidence/zims/` of the main checkout, for the maintainer to browse
+  (`output/v4-evidence/serve.sh`).
 - Never push to `main`, never push a tag, never publish.
 
 ## Verification
@@ -54,16 +57,14 @@ fallback path), kiwix-apple and kiwix-android readers, a full-size ZIM.
 |---|---|---|---|
 | 0 | Baseline integration harness on the 3.3.0 code: Docker build, small real ZIM over several topics, `zimcheck`, reference screenshots | #286 | done (#308) |
 | 1 | Restructure to `scraper/` + `ui/` + `locales/`; multi-stage Dockerfile; CI and QA for both halves | – | done (#308) |
-| 2 | Scraper data model: typed schemas, JSON output instead of rendered HTML; deduplicated speaker images and subtitles | #263, #267 | todo |
-| 3 | Add items to the ZIM on the fly instead of staging everything on disk | #21 | todo |
-| 4 | Video pipeline: download from HLS, always re-encode, quality preset selectable | #160, #117 | todo |
-| 5 | Robustness: surfaced exceptions, blockage detection, request pacing, log levels, progress JSON | #304, #138, #71, #193, #186 | todo |
-| 6 | UI shell: Vue 3 + Vuetify + Pinia + vue-router + vue-i18n; home with fast pagination, language filter, topics index, per-topic page | #56, #218, #233, #284, #191, #195 | todo |
-| 7 | Talk page: video.js 10, ogv.js fallback, touch-sized subtitle menu, transcript, related talks and topics, layout fixes | #305, #236, #178, #179, #281, #282, #283 | todo |
-| 8 | Playlists and `ted2zim-multi` | #302, #296 | todo |
-| 9 | i18n: gettext catalog to `locales/*.json` (translatewiki format) | – | todo |
-| 10 | Integration + e2e tests wired in CI, daily run against live TED | #286 | todo |
-| 11 | Docs, changelog, `offliner-definition.json`, release issue, final PR | #307 | todo |
+| 2 | New scraper: GraphQL client with pacing, retries and blockage detection; HLS download; always re-encode with selectable quality; ZIM written on the fly with deduplication; JSON contract; progress file; playlists and `ted2zim-multi` on the new API. Minimal interface on the contract | #21, #71, #117, #138, #160, #186, #193, #263, #267, #296, #302, #304 | done (#309) |
+| 3 | Interface shell: home with fast pagination, language filter, search, topics index, per-topic page, playlist header | #56, #218, #233, #284, #191, #195 | todo |
+| 4 | Talk page: video.js 10, ogv.js fallback, touch-sized subtitle menu, transcript, related talks and topics, layout | #305, #236, #178, #179, #281, #282, #283 | todo |
+| 5 | i18n: gettext catalog to `locales/*.json`, Vuetify's own messages, interface language switcher | #191, #195 | todo |
+| 6 | End-to-end tests in headless Chromium against `kiwix-serve`, wired in CI; daily run against live TED | #286 | todo |
+| 7 | Docs, changelog, `offliner-definition.json`, release issue, final PR | #307 | todo |
+
+Packages were re-cut after WP1, see D7 in the decisions log.
 
 Not in 4.0: #200 (cache titles/descriptions/subtitles). #117 came back in scope,
 see D6.

@@ -1,4 +1,6 @@
-import 'vuetify/styles'
+// Core styles only: Vuetify's utility classes (ma-2, d-flex…) weigh a megabyte
+// once compiled for old browsers, and we use a dozen of them, see main.css
+import 'vuetify/styles/core'
 import { createVuetify, type ThemeDefinition } from 'vuetify'
 import { aliases, mdi } from 'vuetify/iconsets/mdi-svg'
 import { createVueI18nAdapter } from 'vuetify/locale/adapters/vue-i18n'
