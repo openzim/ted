@@ -35,11 +35,14 @@ from ted2zim import languages as tedlang
 from ted2zim.constants import (
     ALL,
     BASE_URL,
+    GRAPHQL_URL,
     MATCHING,
     NONE,
     ROOT_DIR,
     SCRAPER,
-    SEARCH_URL,
+    SEARCH_QUERY,
+    SEARCH_QUERY_NAME,
+    SEARCH_RESULTS_PER_PAGE,
     get_logger,
 )
 from ted2zim.i18n import _, setlocale
@@ -282,7 +285,7 @@ class Ted2Zim:
         """generates a search results and returns the total number of videos scraped"""
 
         total_videos_scraped = 0
-        page = 0
+        page = 1  # pages are 1-based in TED search API
         while True:
             result = self.query_search_engine(topic, page)
             result_json = result.json()
@@ -298,25 +301,22 @@ class Ted2Zim:
 
     def query_search_engine(self, topic, page):
         logger.debug(f"Fetching page {page} of topic {topic}")
-        data = [
-            {
-                "indexName": "relevance",
-                "params": {
-                    "attributeForDistinct": "objectID",
-                    "distinct": 1,
-                    "facetFilters": [[f"tags:{topic}"]],
-                    "facets": ["subtitle_languages", "tags"],
-                    "highlightPostTag": "__/ais-highlight__",
-                    "highlightPreTag": "__ais-highlight__",
-                    "hitsPerPage": 24,
-                    "maxValuesPerFacet": 500,
-                    "page": page,
-                    "query": "",
-                    "tagFilters": "",
-                },
+        data = {
+            "operationName": SEARCH_QUERY_NAME,
+            "query": SEARCH_QUERY,
+            "variables": {
+                # empty search query, we only filter on the topic
+                "q": "",
+                # sort by publication date, this is stable while paginating
+                "sort": "NEWEST",
+                # topic names are matched case-insensitively ; they contain spaces,
+                # which users might have passed URL-encoded as pluses
+                "filters": {"topicGroups": [[topic.replace("+", " ")]]},
+                "page": page,
+                "perPage": SEARCH_RESULTS_PER_PAGE,
             },
-        ]
-        return request_url(SEARCH_URL, data)
+        }
+        return request_url(GRAPHQL_URL, data)
 
     def extract_videos_from_topics(self, topic):
         """extracts metadata for required number of videos on different topics"""
@@ -505,11 +505,22 @@ class Ted2Zim:
         return urls
 
     def extract_videos_in_search_results(self, result_json):
-        hits = result_json["results"][0]["hits"]
+        if errors := result_json.get("errors"):
+            raise ValueError(f"TED search returned error(s): {errors}")
+        search_result = result_json["data"]["search"]
+        if search_result["status"] != "OK":
+            raise ValueError(
+                f"TED search returned unexpected status: {search_result['status']}"
+            )
+        hits = search_result["results"]
         nb_extracted = 0
         nb_listed = len(hits)
         logger.debug(f"{nb_listed} video(s) found on current page")
         for hit in hits:
+            if not hit.get("slug"):
+                # not a talk ; should not happen since we filter on VIDEOS
+                logger.debug(f"Ignoring search result without slug: {hit}")
+                continue
             url = urllib.parse.urljoin(self.talks_base_url, hit["slug"])
             json_data = self.extract_info_from_video_page(url)
 
