@@ -1371,20 +1371,38 @@ class Ted2Zim:
             if self.s3_storage and not downloaded_from_cache:
                 self.upload_to_cache(s3_key, req_video_file_path, preset.VERSION)
 
+    def _run_parallel_video_tasks(self, action, submit_fn):
+        """Run a per-video task in a thread pool and mark raised failures."""
+
+        with concurrent.futures.ThreadPoolExecutor(
+            max_workers=self.threads
+        ) as executor:
+            futures = {
+                executor.submit(submit_fn, index, video): video
+                for index, video in enumerate(self.videos)
+                if not video.get("failed", False)
+            }
+            for future in concurrent.futures.as_completed(futures):
+                if exc := future.exception():
+                    video = futures[future]
+                    logger.error(
+                        f"Unexpected error {action} for video "
+                        f"{video.get('id', '<unknown>')}: {exc}"
+                    )
+                    logger.debug("", exc_info=exc)
+                    video["failed"] = True
+
     def download_video_files_parallel(self):
         """download videos and images parallely"""
 
         self.yt_downloader = YoutubeDownloader(threads=1)
-        with concurrent.futures.ThreadPoolExecutor(
-            max_workers=self.threads
-        ) as executor:
-            fs = [
-                executor.submit(self.download_video_files, video)
-                for video in self.videos
-                if not video.get("failed", False)
-            ]
-            concurrent.futures.wait(fs, return_when=concurrent.futures.ALL_COMPLETED)
-        self.yt_downloader.shutdown()
+        try:
+            self._run_parallel_video_tasks(
+                "downloading video",
+                lambda _index, video: self.download_video_files(video),
+            )
+        finally:
+            self.yt_downloader.shutdown()
 
     def download_subtitles(self, index, video):
         """download, converts and writes VTT subtitles
@@ -1429,15 +1447,10 @@ class Ted2Zim:
     def download_subtitles_parallel(self):
         """download subtitles for all videos parallely"""
 
-        with concurrent.futures.ThreadPoolExecutor(
-            max_workers=self.threads
-        ) as executor:
-            fs = [
-                executor.submit(self.download_subtitles, index, video)
-                for index, video in enumerate(self.videos)
-                if not video.get("failed", False)
-            ]
-            concurrent.futures.wait(fs, return_when=concurrent.futures.ALL_COMPLETED)
+        self._run_parallel_video_tasks(
+            "downloading subtitles",
+            self.download_subtitles,
+        )
 
     def s3_credentials_ok(self):
         logger.info("Testing S3 Optimization Cache credentials")
