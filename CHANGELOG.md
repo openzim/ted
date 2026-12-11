@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Repository is split in a Python scraper (`scraper/`) and a Vue.js user interface (`ui/`), like other openZIM scrapers
+
 ## [3.3.0] - 2026-12-11
 
 ### Changed

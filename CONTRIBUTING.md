@@ -1,0 +1,41 @@
+# Contributing
+
+`ted2zim` adheres to openZIM's [Contribution Guidelines](https://github.com/openzim/overview/wiki/Contributing).
+
+## Repository layout
+
+| Path | What |
+|---|---|
+| `scraper/` | The scraper, a Python package (`ted2zim`), managed with [hatch](https://hatch.pypa.io) |
+| `ui/` | The user interface embedded in the ZIMs, a Vue.js application built with Vite |
+| `locales/` | Translations of the user interface, one JSON file per language |
+| `Dockerfile` | Builds the user interface, then the scraper image embedding it |
+
+The user interface is built into `scraper/src/ted2zim/zimui`. This folder is not versioned: it is produced by `npm run build` and packaged with the scraper (Python wheel and Docker image alike).
+
+## Scraper
+
+All commands are run from `scraper/`.
+
+```bash
+hatch run test:coverage   # unit tests, with coverage
+hatch run qa:check-all    # lint, formatting and type checks
+hatch run qa:fix-all      # fix what can be fixed automatically
+```
+
+## User interface
+
+All commands are run from `ui/`, with Node.js 26.
+
+```bash
+npm ci                # install dependencies
+npm run dev           # development server with hot reload
+npm run test:unit     # unit tests
+npm run lint          # fix lint issues
+npm run format        # fix formatting
+npm run build         # type check and build into the scraper package
+```
+
+## Translations
+
+`locales/en.json` is the reference; `locales/qqq.json` documents every message for translators. Any message added to `en.json` must be documented in `qqq.json`. Other languages are not to be edited by hand once the project is handled by [translatewiki.net](https://translatewiki.net).
