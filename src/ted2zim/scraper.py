@@ -48,6 +48,7 @@ from ted2zim.constants import (
 from ted2zim.i18n import _, setlocale
 from ted2zim.processing import post_process_video
 from ted2zim.utils import (
+    ProgressLogger,
     WebVTT,
     get_all_topics,
     get_main_title,
@@ -231,7 +232,10 @@ class Ted2Zim:
         self.playlist_title = soup.find("h1").string  # pyright: ignore
         self.playlist_description = soup.find("p", attrs={"class": "text-base"}).string  # pyright: ignore
 
+        logger.info(f"Enumerating {len(video_elements)} talk(s) of playlist {playlist}")
+        progress = ProgressLogger(f"Playlist {playlist}", len(video_elements))
         for element in video_elements:
+            progress.advance()
             relative_path = element.get("href")
             url = urllib.parse.urljoin(
                 self.talks_base_url,
@@ -291,14 +295,18 @@ class Ted2Zim:
         """generates a search results and returns the total number of videos scraped"""
 
         total_videos_scraped = 0
+        progress = None
         page = 1  # pages are 1-based in TED search API
         while True:
-            result = self.query_search_engine(topic, page)
-            result_json = result.json()
+            search_result = self.query_search_engine(topic, page)
+            if progress is None:
+                nb_talks = search_result["pageInfo"]["totalCount"]
+                logger.info(f"Enumerating {nb_talks} talk(s) of topic {topic}")
+                progress = ProgressLogger(f"Topic {topic}", nb_talks)
             (
                 nb_videos_extracted,
                 nb_videos_on_page,
-            ) = self.extract_videos_in_search_results(result_json)
+            ) = self.extract_videos_in_search_results(search_result, progress)
             if nb_videos_on_page == 0:
                 break
             total_videos_scraped += nb_videos_extracted
@@ -306,6 +314,8 @@ class Ted2Zim:
         return total_videos_scraped
 
     def query_search_engine(self, topic, page):
+        """validated `search` payload of the talks index for given topic and page"""
+
         logger.debug(f"Fetching page {page} of topic {topic}")
         data = {
             "operationName": SEARCH_QUERY_NAME,
@@ -322,7 +332,15 @@ class Ted2Zim:
                 "perPage": SEARCH_RESULTS_PER_PAGE,
             },
         }
-        return request_url(GRAPHQL_URL, data)
+        result_json = request_url(GRAPHQL_URL, data).json()
+        if errors := result_json.get("errors"):
+            raise ValueError(f"TED search returned error(s): {errors}")
+        search_result = result_json["data"]["search"]
+        if search_result["status"] != "OK":
+            raise ValueError(
+                f"TED search returned unexpected status: {search_result['status']}"
+            )
+        return search_result
 
     def expand_all_topics(self):
         """replaces the "all" pseudo-topic by the list of all TED topics"""
@@ -518,19 +536,13 @@ class Ted2Zim:
                 urls.append(urllib.parse.urlunparse(url_parts))
         return urls
 
-    def extract_videos_in_search_results(self, result_json):
-        if errors := result_json.get("errors"):
-            raise ValueError(f"TED search returned error(s): {errors}")
-        search_result = result_json["data"]["search"]
-        if search_result["status"] != "OK":
-            raise ValueError(
-                f"TED search returned unexpected status: {search_result['status']}"
-            )
+    def extract_videos_in_search_results(self, search_result, progress):
         hits = search_result["results"]
         nb_extracted = 0
         nb_listed = len(hits)
         logger.debug(f"{nb_listed} video(s) found on current page")
         for hit in hits:
+            progress.advance()
             if not hit.get("slug"):
                 # not a talk ; should not happen since we filter on VIDEOS
                 logger.debug(f"Ignoring search result without slug: {hit}")
@@ -1497,9 +1509,11 @@ class Ted2Zim:
 
         calls extract_info_from_video_page on all links to get this data
         """
-        logger.debug(f"Extracting videos from {len(links)} links")
+        logger.info(f"Enumerating {len(links)} talk(s) from the given links")
+        progress = ProgressLogger("Links", len(links))
 
         for original_url in links:
+            progress.advance()
             url = original_url.strip()
             # Ensure the URL is a valid TED talk URL
             if not url.startswith(BASE_URL) and "ted.com/talks" not in url:
@@ -1573,7 +1587,8 @@ class Ted2Zim:
         else:
             self.expand_all_topics()
             failed = []
-            for topic in self.topics:
+            for index, topic in enumerate(self.topics, start=1):
+                logger.info(f"Scraping topic {index}/{len(self.topics)}: {topic}")
                 if not self.extract_videos_from_topics(topic):
                     failed.append(topic)
                 else:

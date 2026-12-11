@@ -10,10 +10,14 @@ import requests
 from ted2zim.constants import (
     BASE_URL,
     GRAPHQL_URL,
+    PROGRESS_LOG_INTERVAL,
     REQUESTS_TIMEOUT,
     TOPICS_QUERY,
     TOPICS_QUERY_NAME,
+    get_logger,
 )
+
+logger = get_logger()
 
 
 def has_argument(arg_name, all_args):
@@ -101,6 +105,58 @@ def get_all_topics():
     # successive runs process them in a predictable order. Values are used
     # as-is since they are matched verbatim by the search API.
     return sorted(topic["value"] for topic in topics)
+
+
+def format_duration(seconds):
+    """human-friendly duration, e.g. 45s, 12m or 3h25m"""
+
+    minutes, seconds = divmod(int(seconds), 60)
+    hours, minutes = divmod(minutes, 60)
+    if hours:
+        return f"{hours}h{minutes:02}m"
+    if minutes:
+        return f"{minutes}m"
+    return f"{seconds}s"
+
+
+class ProgressLogger:
+    """logs the progress of a long operation, at most once every interval seconds
+
+    Remaining time is estimated from the average pace since the operation started,
+    which is good enough to tell whether a scrape is a matter of minutes or hours.
+    """
+
+    def __init__(self, what, total, interval=PROGRESS_LOG_INTERVAL):
+        self.what = what
+        self.total = total
+        self.interval = interval
+        self.done = 0
+        self.started_on = time.monotonic()
+        self.last_report_on = self.started_on
+
+    def advance(self, count=1):
+        """accounts for `count` more items taken care of, logging progress if due"""
+
+        self.done += count
+        now = time.monotonic()
+        if now - self.last_report_on < self.interval:
+            return
+        self.last_report_on = now
+        logger.info(self.report())
+
+    def report(self):
+        """progress of the operation, as a log-friendly one-liner"""
+
+        percent = 100 * self.done / self.total if self.total else 100
+        report = f"{self.what}: {self.done}/{self.total} ({percent:.0f}%)"
+        elapsed = time.monotonic() - self.started_on
+        if 0 < self.done < self.total:
+            remaining = elapsed * (self.total - self.done) / self.done
+            report += (
+                f", {format_duration(elapsed)} elapsed, "
+                f"~{format_duration(remaining)} left"
+            )
+        return report
 
 
 class WebVTT:
