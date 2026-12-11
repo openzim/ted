@@ -32,8 +32,15 @@ at and how.
   wrong preset (see D11).
 - **Very long lists once scrolled.** Cards are added as the reader scrolls and
   never removed: after 1200 cards, coming back to the list takes about 3 s on
-  a slow phone. Readers who scroll that far without searching are assumed
-  rare; a windowed list would be the answer.
+  a slow phone (measured before lists came in pages, which does not change
+  what is on screen). Readers who scroll that far without searching are
+  assumed rare; a windowed list would be the answer.
+- **Paged lists at full size.** Reading lists by pages is covered by unit
+  tests on synthetic lists of a few hundred talks, and by end-to-end tests on
+  the five talks of the reference ZIM, which fit in one page. Files made up
+  for 7000 talks with the scraper's own code were browsed from a plain web
+  server (first page shown from 78 kB; a search with no match reads 2.8 MB);
+  a real ZIM of that size has not been built nor browsed with this version.
 - **Translations.** English is the only language of the interface: the
   project has to be registered on translatewiki.net. Plural forms are checked
   against the browser's own rules for thirteen languages and counts up to

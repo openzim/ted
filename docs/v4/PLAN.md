@@ -63,7 +63,7 @@ fallback path), kiwix-apple and kiwix-android readers, a full-size ZIM.
 | 5 | i18n: gettext catalog to `locales/*.json`, Vuetify's own messages, interface language switcher | #191, #195 | done (#314) |
 | 6 | End-to-end tests in headless Chromium against `kiwix-serve`, wired in CI; daily run against live TED | #286 | done (#313) |
 | 8 | Subtitles from batched API transcripts, for the scraper to scale to the whole catalogue | #71 | done (#315) |
-| 9 | Listings in pages instead of one file; preferences (talks language, subtitles) in a settings dialog | #218, #236 | todo |
+| 9 | Listings in pages instead of one file; preferences (talks language, subtitles) in a settings dialog | #218, #236 | done (#316) |
 | 7 | Docs, changelog, `offliner-definition.json`, release issue, final PR | #307 | todo |
 
 Packages were re-cut after WP1, see D7 in the decisions log.

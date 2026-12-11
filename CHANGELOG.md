@@ -13,14 +13,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `--quality` to choose the quality videos are re-encoded with: `low`, `medium` (webm only) or `high` (#160)
 - `--stats-filename` to report progress in a JSON file, as expected by the Zimfarm (#186)
 - Talks can be found through the search of readers: title, speaker and description are indexed
-- Talks can be searched by title or speaker, sorted (newest, oldest, most viewed, title) and filtered by language and duration; these choices are kept in the address of the page (#56)
+- Talks can be searched by title or speaker, sorted (newest, oldest, most viewed) and filtered by duration; these choices are kept in the address of the page (#56)
+- Settings, opened from the top bar: the language talks are listed and presented in (the reader's by default, #195), subtitles (automatic, off or a language), and the language of the interface. They hold for all talks and are remembered
 - A page lists all topics of the ZIM, and each topic has a page listing its talks (#233)
-- Titles of talks are shown in the language of the reader when available (#195)
-- The interface follows the language of the reader, and offers a menu of its languages as soon as it is translated in more than one; translations are JSON files ready for translatewiki.net
+- The interface follows the language of the reader, and can be set to another one as soon as it is translated in more than one; translations are JSON files ready for translatewiki.net
 - Talk pages suggest what to watch next: talks TED relates to the talk, then talks sharing its topics (#178)
 - Talk pages list the topics of the talk, each leading to the talks of that topic (#179)
 - Talk pages offer the transcript of the talk, in the language it is read in; the time of each paragraph plays the video from there
-- Title and description of a talk can be read in any of the languages TED has them in, a choice kept from talk to talk; subtitles follow that language when it is not the one spoken (#191)
+- Talks are presented in the language chosen in the settings when TED has them in it; subtitles follow that language when it is not the one spoken (#191)
 
 ### Changed
 
@@ -39,10 +39,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Subtitles are chosen in a menu below the video, sized for fingers and scrolling through dozens of languages; the menu of the player itself was too small on touch screens (#236)
+- Subtitles are chosen in the settings, in a list sized for fingers which can be searched among dozens of languages; the menu of the player itself, too small on touch screens, is only needed for a change on the spot (#236)
 - Talk pages are laid out on a grid which adapts from phones to wide screens, replacing the alignment and margin oddities of the former pages (#281, #282, #283)
-- Long lists of talks are browsed without reloading the page: talks are added as the reader scrolls (#218)
-- The language menu has no empty first entry anymore, and can be searched (#284, #191)
+- Long lists of talks are browsed without reloading the page: talks are added as the reader scrolls, and fetched from the ZIM by pages of 120, so that the interface starts as fast with thousands of talks as with a few (#218)
+- The list of languages has no empty first entry anymore, and can be searched (#284, #191)
 - Playlists are fetched through TED's GraphQL API: their page does not expose their description anymore, which broke `--playlist` (#302)
 - `ted2zim-multi --playlists all` lists playlists through TED's GraphQL API, the former endpoint has been retired (#296)
 - A talk which fails is reported with its reason, and all failed talks are listed at the end of the run; failures of the parallel phases were silently ignored (#304)
