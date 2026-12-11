@@ -235,3 +235,28 @@ list", "Filter by language", "Back to the top", "Page", "TED Talks"). None of
 them is a message of the new interface, and a locale with one or two
 approximate matches would make the interface half Hindi, half English.
 Translations start again from `locales/en.json` on translatewiki.
+
+## D23 — Plural forms follow the language
+
+vue-i18n counts as English does unless told otherwise, which leaves Russian,
+Arabic or Polish without the forms they need. Messages with a count are
+written "none | one | several" in English; a translation gives the form for
+none, then one form per plural category of its language (`Intl.PluralRules`),
+in the order one, two, few, many, other. One rule built on the browser's
+knowledge of languages serves them all, instead of a table of rules per
+language to maintain.
+
+## D24 — The interface language can be chosen, once there is a choice
+
+The interface follows the language of the reader (#195). A menu in the top bar
+lets one choose another, the choice being remembered: it appears as soon as a
+second translation exists, and is absent until then. Translations are JSON
+files in `locales/`, in the format translatewiki.net handles; a script run in
+CI checks them (messages documented, placeholders, forms, unused messages).
+
+## D25 — No WebP polyfill
+
+The legacy pages shipped webp-hero for browsers without WebP, that is Safari
+before 14. The new interface cannot run there anyway: Vuetify 4 needs CSS
+cascade layers, hence Safari 15.4. The polyfill would be 350 kB in every ZIM
+for browsers which cannot show the page.

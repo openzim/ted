@@ -34,9 +34,11 @@ at and how.
   never removed: after 1200 cards, coming back to the list takes about 3 s on
   a slow phone. Readers who scroll that far without searching are assumed
   rare; a windowed list would be the answer.
-- **Plural forms.** Messages with a count offer three forms (none, one,
-  several). Languages which need more (Russian, Arabic, Polish…) will need
-  plural rules to be given to vue-i18n when their translation arrives.
+- **Translations.** The interface only exists in English: the menu of
+  languages, the loading of another language, right-to-left layout and plural
+  forms are covered by unit tests, and were looked at in a browser with a
+  temporary Arabic file during a review, but no real translation exists yet.
+  The project has to be registered on translatewiki.net.
 - **Real devices.** Timings on slow phones are Chromium with a slowed down
   processor, not phones.
 - **Fallback player on real devices.** Forced in Chromium, the ogv.js path

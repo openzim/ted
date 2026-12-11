@@ -102,6 +102,48 @@ export function matchLocale(wanted: readonly string[], available: readonly strin
   return findLocale(wanted, available) ?? FALLBACK_LOCALE
 }
 
+/** Plural categories, in the order messages give their forms */
+const PLURAL_CATEGORIES = ['zero', 'one', 'two', 'few', 'many', 'other'] as const
+
+/**
+ * Which form of a message to use for a count, in a language.
+ *
+ * Messages with a count are written `none | one | several` in English: a form
+ * for zero first, then one form per plural category of the language, in the
+ * order one, two, few, many, other. A language with more categories than
+ * English simply has more forms (Russian: none | one | few | many | other).
+ * A message written with two forms only has no form for zero.
+ */
+export function pluralForm(locale: string, count: number, nbForms: number): number {
+  const withZero = nbForms > 2
+  if (withZero && count === 0) return 0
+  let rules: Intl.PluralRules
+  try {
+    rules = new Intl.PluralRules(locale)
+  } catch {
+    rules = new Intl.PluralRules(FALLBACK_LOCALE)
+  }
+  const known = rules.resolvedOptions().pluralCategories as readonly string[]
+  // "zero" has its form already, when there is one
+  const categories = PLURAL_CATEGORIES.filter(
+    (category) => known.includes(category) && !(withZero && category === 'zero')
+  )
+  const index = Math.max(0, categories.indexOf(rules.select(count) as (typeof categories)[number]))
+  // a translation which lacks forms uses its last one
+  return Math.min(index + (withZero ? 1 : 0), nbForms - 1)
+}
+
+/** Name of a language in that language, its code if the browser does not know */
+export function localeName(locale: string): string {
+  try {
+    const name = new Intl.DisplayNames([locale], { type: 'language' }).of(locale)
+    if (name && name !== locale) return name.charAt(0).toUpperCase() + name.slice(1)
+  } catch {
+    // an unknown code, or a browser without Intl.DisplayNames
+  }
+  return locale
+}
+
 function storedLocale(): string | null {
   try {
     return window.localStorage.getItem(STORAGE_KEY)
@@ -128,7 +170,13 @@ export const i18n = createI18n<[Schema], string, false>({
   locale: FALLBACK_LOCALE,
   fallbackLocale: FALLBACK_LOCALE,
   // Vuetify looks for the messages of its own components under $vuetify
-  messages: { en: { ...en, $vuetify: vuetifyEn } }
+  messages: { en: { ...en, $vuetify: vuetifyEn } },
+  pluralRules: Object.fromEntries(
+    availableLocales.map((code) => [
+      code,
+      (count: number, nbForms: number) => pluralForm(code, count, nbForms)
+    ])
+  )
 })
 
 function applyToDocument(locale: string) {

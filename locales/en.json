@@ -8,7 +8,8 @@
 	"nav": {
 		"label": "Main",
 		"talks": "Talks",
-		"topics": "Topics"
+		"topics": "Topics",
+		"language": "Language of the interface"
 	},
 	"notFound": {
 		"title": "Page not found",

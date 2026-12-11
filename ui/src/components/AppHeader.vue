@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
+import LocaleSwitcher from '@/components/LocaleSwitcher.vue'
 import { useMainStore } from '@/stores/main'
 
 const { t } = useI18n()
@@ -39,6 +40,7 @@ function backToTop(name: string) {
           {{ t('nav.topics') }}
         </RouterLink>
       </nav>
+      <LocaleSwitcher />
     </v-container>
   </v-app-bar>
 </template>

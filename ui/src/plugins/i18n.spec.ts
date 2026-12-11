@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findLocale, isRtl, matchLocale } from './i18n'
+import { findLocale, isRtl, localeName, matchLocale, pluralForm } from './i18n'
 
 describe('matchLocale', () => {
   const available = ['en', 'fr', 'hi', 'pt-br', 'zh-hans']
@@ -44,6 +44,58 @@ describe('findLocale', () => {
     expect(findLocale(['zh-TW'], ['en', 'zh-hans', 'zh-hant'])).toBe('zh-hant')
     // no better match than any Chinese
     expect(findLocale(['zh'], ted)).toBe('zh-cn')
+  })
+})
+
+describe('pluralForm', () => {
+  // none | one | several
+  it('picks among the three forms of English', () => {
+    expect([0, 1, 2, 5, 100].map((count) => pluralForm('en', count, 3))).toEqual([0, 1, 2, 2, 2])
+  })
+
+  it('counts zero as one in French, when there is no form for none', () => {
+    expect([0, 1, 2].map((count) => pluralForm('fr', count, 2))).toEqual([0, 0, 1])
+    expect([0, 1, 2].map((count) => pluralForm('en', count, 2))).toEqual([1, 0, 1])
+  })
+
+  // none | one | few | many | other
+  it('picks among the forms of Russian', () => {
+    expect([0, 1, 3, 5, 21, 22, 25].map((count) => pluralForm('ru', count, 5))).toEqual([
+      0, 1, 2, 3, 1, 2, 3
+    ])
+  })
+
+  // none | one | two | few | many | other
+  it('picks among the forms of Arabic', () => {
+    expect([0, 1, 2, 5, 11, 100].map((count) => pluralForm('ar', count, 6))).toEqual([
+      0, 1, 2, 3, 4, 5
+    ])
+  })
+
+  it('has a single form in Japanese', () => {
+    expect([1, 2, 100].map((count) => pluralForm('ja', count, 2))).toEqual([0, 0, 0])
+  })
+
+  it('makes do with a translation which lacks forms', () => {
+    // translated with the three forms of English: the last one stands for the rest
+    expect([1, 3, 5].map((count) => pluralForm('ru', count, 3))).toEqual([1, 2, 2])
+  })
+
+  it('counts as English does in a language the browser does not know', () => {
+    expect(pluralForm('not a locale', 1, 3)).toBe(1)
+    expect(pluralForm('not a locale', 2, 3)).toBe(2)
+  })
+})
+
+describe('localeName', () => {
+  it('names a language in that language', () => {
+    expect(localeName('fr')).toBe('Français')
+    expect(localeName('de')).toBe('Deutsch')
+    expect(localeName('pt-br')).toMatch(/^Português/)
+  })
+
+  it('gives the code back when the browser cannot tell', () => {
+    expect(localeName('not a locale')).toBe('not a locale')
   })
 })
 
