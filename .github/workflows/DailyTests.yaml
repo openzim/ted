@@ -1,0 +1,12 @@
+name: Daily tests
+
+on:
+  schedule:
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+
+jobs:
+  run-integration-tests:
+    if: github.repository == 'openzim/ted'
+    uses: ./.github/workflows/IntegrationTests.yaml
+    secrets: inherit

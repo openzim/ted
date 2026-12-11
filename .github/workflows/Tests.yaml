@@ -97,55 +97,7 @@ jobs:
         working-directory: ui
         run: npm run build
 
-  # this job replaces the standard "build_docker" job since it builds the docker image
+  # builds the Docker image, scrapes a small selection for real and checks the ZIM
   run-integration-tests:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    # runs scrape ted.com for real: a new push makes the previous run pointless
-    concurrency:
-      group: integration-tests-${{ github.ref }}
-      cancel-in-progress: true
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Ensure we can build the Docker image
-        run: docker build -t ted2zim .
-
-      - name: Ensure the Docker image contains the packaged ZIM UI
-        run: |
-          docker run --rm ted2zim python -c "from pathlib import Path; import ted2zim; path = Path(ted2zim.__file__).parent / 'zimui'; assert (path / 'index.html').is_file() and (path / 'assets').is_dir(), 'zimui not found'"
-
-      - name: Run scraper
-        env:
-          OPTIMIZATION_CACHE_URL: ${{ secrets.OPTIMIZATION_CACHE_URL }}
-        run: |
-          mkdir -p output
-          docker run --rm -v "$PWD/output:/output" ted2zim ted2zim \
-            --topics "ideas studio,drawing,public service,hinduism" \
-            --name ted_mul_tests \
-            --title "TED tests" \
-            --description "TED talks for integration tests" \
-            --low-quality --format webm --subtitles all --threads 4 \
-            --optimization-cache "$OPTIMIZATION_CACHE_URL" \
-            --output /output --zim-file ted_tests.zim || EXIT_CODE=$?
-          sudo chown -R "$(id -u -n):$(id -g -n)" "$PWD/output"
-          exit ${EXIT_CODE:-0}
-
-      - name: Archive ZIM
-        uses: actions/upload-artifact@v7
-        with:
-          name: ted_tests.zim
-          path: output/ted_tests.zim
-          retention-days: 7
-
-      - name: Run zimcheck
-        run: |
-          docker run --rm -v "$PWD/output:/output:ro" ghcr.io/openzim/zim-tools:3.8.0 \
-            zimcheck --empty --checksum --integrity --metadata --favicon --main /output/ted_tests.zim
-
-      - name: Run integration test suite
-        run: |
-          docker run --rm \
-            -v "$PWD/scraper/tests-integration:/tests-integration:ro" \
-            -v "$PWD/output:/output:ro" \
-            ted2zim bash -c "pip install --no-cache-dir pytest==9.2.0 && pytest -v -p no:cacheprovider /tests-integration/integration.py"
+    uses: ./.github/workflows/IntegrationTests.yaml
+    secrets: inherit

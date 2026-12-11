@@ -5,7 +5,8 @@
     "vitest.config.*",
     "cypress.config.*",
     "nightwatch.config.*",
-    "playwright.config.*"
+    "playwright.config.*",
+    "e2e/**/*"
   ],
   "compilerOptions": {
     "composite": true,

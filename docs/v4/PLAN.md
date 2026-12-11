@@ -61,7 +61,7 @@ fallback path), kiwix-apple and kiwix-android readers, a full-size ZIM.
 | 3 | Interface shell: home with fast pagination, language filter, search, topics index, per-topic page, playlist header | #56, #218, #233, #284, #191, #195 | done (#310) |
 | 4 | Talk page: video.js 10, ogv.js fallback, touch-sized subtitle menu, transcript, related talks and topics, layout | #305, #236, #178, #179, #281, #282, #283 | done (#312) |
 | 5 | i18n: gettext catalog to `locales/*.json`, Vuetify's own messages, interface language switcher | #191, #195 | todo |
-| 6 | End-to-end tests in headless Chromium against `kiwix-serve`, wired in CI; daily run against live TED | #286 | todo |
+| 6 | End-to-end tests in headless Chromium against `kiwix-serve`, wired in CI; daily run against live TED | #286 | done (#312) |
 | 7 | Docs, changelog, `offliner-definition.json`, release issue, final PR | #307 | todo |
 
 Packages were re-cut after WP1, see D7 in the decisions log.
