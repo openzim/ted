@@ -53,7 +53,9 @@ E2E_BASE_URL=http://localhost:8080/content/ted_tests/ npm run test:e2e
 
 Set `E2E_CHROMIUM_PATH` to use a Chromium already on your system instead of the one Playwright installs.
 
-CI runs them, after the scraper and `zimcheck`, on every push and every day (TED changes without notice).
+CI runs them, after the scraper and `zimcheck`, on every pull request and push to `main`, and every day on `main` (TED changes without notice). The daily run downloads and encodes videos again instead of reusing those of previous runs, so that it also tells when TED changes the way it serves videos.
+
+The suites run in Chromium on five talks: the fallback player for browsers without WebM, long lists and right-to-left interfaces are not covered by them.
 
 ## Translations
 

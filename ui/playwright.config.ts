@@ -4,10 +4,14 @@ import { defineConfig, devices } from '@playwright/test'
  * End-to-end tests: a real browser against a real ZIM served by kiwix-serve.
  *
  * E2E_BASE_URL: where the ZIM built from the reference selection is served,
- *   with its trailing slash (see scraper/tests-integration/README.md)
+ *   (see scraper/tests-integration/README.md)
  * E2E_CHROMIUM_PATH: a Chromium to use instead of the one Playwright installs
  */
-const baseURL = process.env.E2E_BASE_URL ?? 'http://localhost:8080/content/ted_tests/'
+// pages are opened relative to it: it takes a trailing slash
+const baseURL = (process.env.E2E_BASE_URL ?? 'http://localhost:8080/content/ted_tests').replace(
+  /\/*$/,
+  '/'
+)
 const executablePath = process.env.E2E_CHROMIUM_PATH || undefined
 
 export default defineConfig({
@@ -22,6 +26,8 @@ export default defineConfig({
   reporter: process.env.CI ? [['list'], ['github']] : 'list',
   use: {
     baseURL,
+    // a click on what is not there fails soon, not when the test runs out of time
+    actionTimeout: 10_000,
     launchOptions: { executablePath },
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure'

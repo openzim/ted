@@ -1,4 +1,4 @@
-import { cardTitles, expect, open, STABLE_TALK, test } from './fixtures'
+import { cardTitles, expect, listedTalks, open, STABLE_TALK, test } from './fixtures'
 
 test.describe('home page', () => {
   test('presents the ZIM and lists its talks', async ({ page }) => {
@@ -26,7 +26,9 @@ test.describe('home page', () => {
 
   test('searches talks, and keeps the search in the address', async ({ page }) => {
     await open(page)
-    await page.getByRole('searchbox').fill('religion')
+    // words of its title and of its speaker, which no other talk can have all of
+    const search = 'religion trick appiah'
+    await page.getByRole('searchbox').fill(search)
     await expect(page.locator('.talk-card')).toHaveCount(1)
     await expect(page).toHaveURL(/q=religion/)
     expect(await cardTitles(page)).toEqual([STABLE_TALK.title])
@@ -34,7 +36,7 @@ test.describe('home page', () => {
     // the address alone brings the list back
     await page.reload()
     await expect(page.locator('.talk-card')).toHaveCount(1)
-    await expect(page.getByRole('searchbox')).toHaveValue('religion')
+    await expect(page.getByRole('searchbox')).toHaveValue(search)
   })
 
   test('says so when nothing matches, and starts again', async ({ page }) => {
@@ -46,20 +48,67 @@ test.describe('home page', () => {
   })
 
   test('sorts talks', async ({ page }) => {
-    await open(page, '/?sort=title')
+    await open(page)
     await expect(page.locator('.talk-card').first()).toBeVisible()
+    const talks = await listedTalks(page)
+    // most recent first unless asked otherwise
+    expect(await cardTitles(page)).toEqual(talks.map((talk) => talk.title))
+
+    await open(page, '/?sort=title')
+    await expect(page.locator('.talk-card')).toHaveCount(talks.length)
     const titles = await cardTitles(page)
     const sorted = [...titles].sort((a, b) =>
       a.localeCompare(b, undefined, { sensitivity: 'base' })
     )
     expect(titles).toEqual(sorted)
+
+    await open(page, '/?sort=oldest')
+    await expect(page.locator('.talk-card__title').first()).toHaveText(
+      talks[talks.length - 1].title
+    )
+    expect(await cardTitles(page)).toEqual(talks.map((talk) => talk.title).reverse())
+
+    await open(page, '/?sort=popular')
+    const mostViewed = [...talks].sort((a, b) => (b.views ?? -1) - (a.views ?? -1))[0]
+    await expect(page.locator('.talk-card__title').first()).toHaveText(mostViewed.title)
+    const views = (await cardTitles(page)).map(
+      (title) => talks.find((talk) => talk.title === title)?.views ?? -1
+    )
+    expect(views).toEqual([...views].sort((a, b) => b - a))
+    expect(views).toHaveLength(talks.length)
+  })
+
+  test('filters talks on their duration', async ({ page }) => {
+    await open(page)
+    const talks = await listedTalks(page)
+    const ranges: [string, number, number][] = [
+      ['0-6', 0, 6],
+      ['6-12', 6, 12],
+      ['12-18', 12, 18],
+      ['18%2B', 18, Infinity]
+    ]
+    for (const [range, from, to] of ranges) {
+      const expected = talks
+        .filter((talk) => talk.duration / 60 >= from && talk.duration / 60 < to)
+        .map((talk) => talk.title)
+      await open(page, `/?duration=${range}`)
+      if (expected.length) {
+        await expect(page.locator('.talk-card__title').first()).toHaveText(expected[0])
+        expect(await cardTitles(page)).toEqual(expected)
+      } else {
+        await expect(page.locator('.talk-listing__empty')).toBeVisible()
+      }
+    }
   })
 
   test('lists talks of a language with their title in that language', async ({ page }) => {
     await open(page, '/?lang=fr')
     await expect(page.locator('.talk-card').first()).toBeVisible()
     const titles = await cardTitles(page)
-    expect(titles.length).toBeGreaterThanOrEqual(1)
+    // those talks, and no other
+    const inFrench = (await listedTalks(page)).filter((talk) => talk.languages.includes('fr'))
+    expect(inFrench.length).toBeGreaterThanOrEqual(1)
+    expect(titles).toHaveLength(inFrench.length)
     // the stable talk is translated to French, and shown so
     expect(titles).not.toContain(STABLE_TALK.title)
     expect(titles.join(' ')).toMatch(/religion/i)
@@ -78,17 +127,24 @@ test.describe('home page', () => {
 test.describe('topics', () => {
   test('are offered on the home page, and lead to their talks', async ({ page }) => {
     await open(page)
-    await page.locator('.topic-pill', { hasText: 'Drawing' }).click()
-    await expect(page).toHaveURL(/#\/topics\/drawing$/)
-    await expect(page.locator('h1')).toHaveText('Drawing')
-    expect((await cardTitles(page)).length).toBeGreaterThanOrEqual(1)
+    // whichever topic comes first: which ones are offered depends on the talks of the day
+    const pill = page.locator('.topic-pill').first()
+    const name = ((await pill.textContent()) ?? '').trim()
+    const slug = (await pill.getAttribute('href'))?.split('/topics/')[1] ?? ''
+    await pill.click()
+    await expect(page.locator('h1')).toHaveText(name)
+    await expect(page.locator('.talk-card').first()).toBeVisible()
+    // its talks, and no other
+    const talks = await listedTalks(page)
+    const expected = talks.filter((talk) => talk.topics.includes(decodeURIComponent(slug)))
+    expect(await cardTitles(page)).toEqual(expected.map((talk) => talk.title))
   })
 
   test('are all listed, and can be searched', async ({ page }) => {
     await open(page, '/topics')
     await expect(page.locator('h1')).toHaveText('Topics')
     expect(await page.locator('.topic-pill').count()).toBeGreaterThanOrEqual(10)
-    await page.getByRole('searchbox').fill('hindu')
+    await page.getByRole('searchbox').fill('hinduism')
     await expect(page.locator('.topic-pill')).toHaveCount(1)
     await page.locator('.topic-pill').click()
     await expect(page.locator('.talk-card__title', { hasText: STABLE_TALK.title })).toBeVisible()

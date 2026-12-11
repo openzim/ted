@@ -65,6 +65,22 @@ export async function open(page: Page, route = '/') {
   await page.goto(`index.html#${route}`)
 }
 
+/** What the ZIM says of a talk in its lists, as far as tests go */
+export interface ListedTalk {
+  slug: string
+  title: string
+  duration: number
+  publishedAt: string
+  views: number | null
+  languages: string[]
+  topics: string[]
+}
+
+/** The talks of the ZIM under test, most recent first, read from its own files */
+export async function listedTalks(page: Page): Promise<ListedTalk[]> {
+  return page.evaluate(async () => (await (await fetch('./talks.json')).json()).talks)
+}
+
 export async function cardTitles(page: Page): Promise<string[]> {
   return page.locator('.talk-card__title').allTextContents()
 }

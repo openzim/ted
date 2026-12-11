@@ -1,12 +1,21 @@
 name: Daily tests
 
+# The integration tests against TED as it is today, videos included: nothing is
+# taken from the cache of encoded videos, so that a change in the way TED serves
+# its videos shows here. GitHub only runs schedules of the default branch.
+
 on:
   schedule:
     - cron: "0 4 * * *"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   run-integration-tests:
     if: github.repository == 'openzim/ted'
     uses: ./.github/workflows/IntegrationTests.yaml
+    with:
+      use-optimization-cache: false
     secrets: inherit

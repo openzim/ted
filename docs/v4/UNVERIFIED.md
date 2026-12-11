@@ -67,3 +67,9 @@ at and how.
 - **Blocked autoplay with the fallback player.** When the browser refuses to
   start a video by itself, ogv.js logs a rejection of its own; whether a real
   browser then starts the picture without sound could not be established.
+- **The daily run against live TED.** GitHub only runs schedules of the
+  default branch: it has never run, and will start once this work is on
+  `main`. It then encodes the videos of the reference selection again (they
+  are not taken from the cache, so that downloads from TED are exercised),
+  which was not timed. A failure is only reported the way GitHub reports any
+  failed scheduled workflow, by e-mail to who last changed it.

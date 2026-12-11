@@ -2,14 +2,25 @@ name: Integration tests
 
 # Builds the Docker image, scrapes the reference selection from ted.com for real,
 # then checks the ZIM: zimcheck, its content, and its interface in a browser.
-# Called on every push by Tests, and every day by DailyTests: TED changes
-# without notice, and we want to know before users do.
+# Called by Tests on pull requests and pushes to main, and every day by
+# DailyTests: TED changes without notice, and we want to know before users do.
 
 on:
   workflow_call:
+    inputs:
+      use-optimization-cache:
+        description: >-
+          Reuse videos encoded by previous runs. Fast, but videos are then not
+          downloaded from TED at all: the daily run does without.
+        type: boolean
+        default: true
     secrets:
       OPTIMIZATION_CACHE_URL:
         required: false
+
+# nothing here writes to the repository
+permissions:
+  contents: read
 
 jobs:
   integration-tests:
@@ -17,10 +28,12 @@ jobs:
     timeout-minutes: 60
     # runs scrape ted.com for real: a new push makes the previous run pointless
     concurrency:
-      group: integration-tests-${{ github.ref }}
+      group: integration-tests-${{ github.workflow }}-${{ github.ref }}
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Ensure we can build the Docker image
         run: docker build -t ted2zim .
@@ -32,15 +45,21 @@ jobs:
       - name: Run scraper
         env:
           OPTIMIZATION_CACHE_URL: ${{ secrets.OPTIMIZATION_CACHE_URL }}
+          USE_OPTIMIZATION_CACHE: ${{ inputs.use-optimization-cache }}
         run: |
           mkdir -p output
+          CACHE=()
+          # the secret is not given to pull requests from forks
+          if [ "$USE_OPTIMIZATION_CACHE" = "true" ] && [ -n "$OPTIMIZATION_CACHE_URL" ]; then
+            CACHE=(--optimization-cache "$OPTIMIZATION_CACHE_URL")
+          fi
           docker run --rm -v "$PWD/output:/output" ted2zim ted2zim \
             --topics "ideas studio,drawing,public service,hinduism" \
             --name ted_mul_tests \
             --title "TED tests" \
             --description "TED talks for integration tests" \
             --low-quality --format webm --subtitles all --threads 4 \
-            --optimization-cache "$OPTIMIZATION_CACHE_URL" \
+            "${CACHE[@]}" \
             --output /output --zim-file ted_tests.zim || EXIT_CODE=$?
           sudo chown -R "$(id -u -n):$(id -g -n)" "$PWD/output"
           exit ${EXIT_CODE:-0}
@@ -68,7 +87,8 @@ jobs:
         run: |
           docker run -d --name kiwix-serve -p 8080:8080 -v "$PWD/output:/data:ro" \
             ghcr.io/kiwix/kiwix-tools:3.8.1 kiwix-serve --port 8080 /data/ted_tests.zim
-          npx --yes wait-on --timeout 60000 http://localhost:8080/content/ted_tests/index.html
+          curl --silent --fail --output /dev/null --retry 30 --retry-delay 2 --retry-all-errors \
+            http://localhost:8080/content/ted_tests/index.html
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -88,9 +108,11 @@ jobs:
         run: npm run test:e2e
 
       - name: Archive what failing end-to-end tests saw
-        if: failure()
+        # also when the job runs out of time
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: e2e-results
+          if-no-files-found: ignore
           path: ui/e2e-results
           retention-days: 7

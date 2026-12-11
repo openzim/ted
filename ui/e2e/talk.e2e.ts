@@ -1,4 +1,4 @@
-import { expect, open, STABLE_TALK, test } from './fixtures'
+import { expect, listedTalks, open, STABLE_TALK, test } from './fixtures'
 import type { Page } from '@playwright/test'
 
 /** State of the video of the page, as the browser sees it */
@@ -113,9 +113,29 @@ test.describe('talk page', () => {
     expect((await video(page))?.paused).toBe(false)
   })
 
+  test('has the video of every talk, whole', async ({ page }) => {
+    await open(page)
+    const talks = await listedTalks(page)
+    expect(talks.length).toBeGreaterThanOrEqual(4)
+    for (const talk of talks) {
+      await open(page, `/talks/${talk.slug}`)
+      await expect(page.locator('h1.talk__title')).toHaveText(talk.title)
+      await expect
+        .poll(async () => (await video(page))?.readyState, { message: talk.slug })
+        .toBeGreaterThanOrEqual(1)
+      // recent talks come from TED's streams, cut from their intro: all of the talk is there
+      const duration = (await video(page))?.duration ?? 0
+      expect(Math.abs(duration - talk.duration), talk.slug).toBeLessThan(15)
+    }
+  })
+
   test('suggests other talks', async ({ page }) => {
     await openStableTalk(page)
     const suggestion = page.locator('.suggestion').first()
+    // suggestions are talks sharing a topic: there may be none left some day
+    await expect(page.locator('h1.talk__title')).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    test.skip((await suggestion.count()) === 0, 'no talk shares a topic with this one anymore')
     await expect(suggestion).toBeVisible()
     const title = (await suggestion.locator('.suggestion__title').textContent())?.trim()
     await suggestion.click()
@@ -135,12 +155,9 @@ test.describe('talk page', () => {
   test('does without subtitles when the talk has none', async ({ page }) => {
     await open(page)
     // TED has no transcript for one talk of the selection
-    const slugs: string[] = await page.evaluate(async () => {
-      const talks = (await (await fetch('./talks.json')).json()).talks
-      return talks
-        .filter((talk: { languages: string[] }) => talk.languages.length === 1)
-        .map((talk: { slug: string }) => talk.slug)
-    })
+    const slugs = (await listedTalks(page))
+      .filter((talk) => talk.languages.length === 1)
+      .map((talk) => talk.slug)
     test.skip(slugs.length === 0, 'no untranslated talk in the selection anymore')
     await open(page, `/talks/${slugs[0]}`)
     await expect(page.locator('h1.talk__title')).toBeVisible()
@@ -157,6 +174,9 @@ test.describe('talk page', () => {
     // the missing file is asked for, and reported: this is expected here
     expect(misbehaviour.failures).toHaveLength(1)
     expect(misbehaviour.failures[0]).toContain('talks/not_a_talk.json')
+    // the browser and the page each log it, and nothing else
+    expect(misbehaviour.errors.length).toBeLessThanOrEqual(2)
+    for (const error of misbehaviour.errors) expect(error).toMatch(/404|not_a_talk|Failed to load/)
     misbehaviour.failures.length = 0
     misbehaviour.errors.length = 0
   })
