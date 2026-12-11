@@ -141,6 +141,48 @@ fragment TranslationFields on Video {
 }
 """
 
+# Cues of the transcript of a talk in one language. Times are milliseconds from
+# the start of the talk itself, which is not the start of its video: see
+# media/subtitles.py.
+TRANSCRIPT_FIELDS = """\
+fragment TranscriptFields on Translation {
+  paragraphs {
+    cues {
+      text
+      time
+      endTime
+    }
+  }
+}
+"""
+
+
+def transcripts_query(languages: list[str]) -> tuple[str, dict[str, str]]:
+    """One query fetching the transcripts of a talk in several languages
+
+    The talk is given by the `id` variable, which the caller adds. Transcripts
+    are aliased `t0`, `t1`, ... in the response, in the order of languages.
+    """
+
+    declarations = ["$id: ID!"]
+    fields = []
+    variables: dict[str, str] = {}
+    for index, language in enumerate(languages):
+        declarations.append(f"$l{index}: String!")
+        fields.append(
+            f"  t{index}: translation(videoId: $id, language: $l{index}) "
+            "{ ...TranscriptFields }"
+        )
+        variables[f"l{index}"] = language
+    query = (
+        f"query Transcripts({', '.join(declarations)}) {{\n"
+        + "\n".join(fields)
+        + "\n}\n"
+        + TRANSCRIPT_FIELDS
+    )
+    return query, variables
+
+
 PLAYLIST_QUERY = """\
 query Playlist($id: ID!) {
   playlist(id: $id) {

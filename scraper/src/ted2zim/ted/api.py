@@ -14,6 +14,7 @@ from ted2zim.ted.client import (
     TedNotFoundError,
 )
 from ted2zim.ted.models import (
+    Cue,
     HlsMetadata,
     Playlist,
     TopicCount,
@@ -27,6 +28,9 @@ logger = get_logger()
 # about 6 kB, a translation about 1 kB.
 VIDEOS_PER_REQUEST = 25
 TRANSLATIONS_PER_REQUEST = 50
+
+# The transcript of a talk in one language is about 50 kB
+TRANSCRIPTS_PER_REQUEST = 20
 
 # Language in which talks are first asked. TED answers in the talk's own
 # language when it has not been translated to this one.
@@ -184,6 +188,53 @@ class TedApi:
                 if translation.language == language:
                     translations[language] = translation
         return translations
+
+    def get_transcripts(
+        self, video_id: str, languages: Sequence[str]
+    ) -> dict[str, list[Cue]]:
+        """Cues of the transcripts of a talk in the languages TED has them
+
+        A language whose transcript is missing, empty or unreadable is left out.
+        """
+
+        transcripts: dict[str, list[Cue]] = {}
+        for batch in batched(languages, TRANSCRIPTS_PER_REQUEST, strict=False):
+            try:
+                data = self._get_raw_transcripts(video_id, batch)
+            except TedBlockedError:
+                raise
+            except TedApiError as exc:
+                if len(batch) == 1:
+                    logger.warning(
+                        f"TED fails to give the {batch[0]} transcript of talk "
+                        f"{video_id}: {exc}"
+                    )
+                    continue
+                # one transcript TED chokes on must not cost us the others
+                for language in batch:
+                    transcripts.update(self.get_transcripts(video_id, [language]))
+                continue
+            for index, language in enumerate(batch):
+                raw = data.get(f"t{index}") or {}
+                try:
+                    cues = [
+                        Cue.model_validate(cue)
+                        for paragraph in raw.get("paragraphs") or []
+                        for cue in paragraph.get("cues") or []
+                    ]
+                except ValidationError as exc:
+                    logger.warning(
+                        f"Unexpected {language} transcript from TED for talk "
+                        f"{video_id}: {exc}"
+                    )
+                    continue
+                if cues:
+                    transcripts[language] = cues
+        return transcripts
+
+    def _get_raw_transcripts(self, video_id: str, languages: Sequence[str]) -> dict:
+        query, variables = queries.transcripts_query(list(languages))
+        return self.client.graphql(query, {"id": str(video_id), **variables})
 
     def get_hls_metadata(self, url: str) -> HlsMetadata:
         return HlsMetadata.model_validate(self.client.get_json(url))

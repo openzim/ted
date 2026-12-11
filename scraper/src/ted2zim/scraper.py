@@ -585,12 +585,9 @@ class Ted2Zim:
     def _add_subtitles(self, talk: Talk, output: Output) -> list[str]:
         if not talk.subtitle_languages:
             return []
-        if not talk.hls_metadata_url:
-            logger.warning(f"TED publishes no subtitles file for talk {talk.slug}")
-            return []
         try:
             documents = fetch_subtitles(
-                self.api, talk.hls_metadata_url, talk.subtitle_languages
+                self.api, talk.id, talk.hls_metadata_url, talk.subtitle_languages
             )
         except TedBlockedError:
             raise

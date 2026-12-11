@@ -132,6 +132,15 @@ class Translation(ApiModel):
     description: Text = ""
 
 
+class Cue(ApiModel):
+    """A line of the transcript of a talk"""
+
+    text: Text = ""
+    # milliseconds from the start of the talk
+    time: int
+    end_time: int | None = None
+
+
 class Playlist(ApiModel):
     id: str
     slug: Text = ""
@@ -159,8 +168,21 @@ class HlsDomain(ApiModel):
 class HlsMetadata(ApiModel):
     """Side-car of an HLS stream: its parts and its subtitles
 
-    Subtitles are WebVTT files timed on the stream as a whole, intro included.
+    The stream is made of parts ("domains"): TED's intro, then the talk, which
+    is the primary one. Subtitles are WebVTT files timed on the stream as a
+    whole, intro included.
     """
 
     domains: Annotated[list[HlsDomain], NodeList] = Field(default_factory=list)
     subtitles: Annotated[list[HlsSubtitle], NodeList] = Field(default_factory=list)
+
+    @property
+    def talk_offset(self) -> int:
+        """Milliseconds of video before the talk itself starts"""
+
+        offset = 0.0
+        for domain in self.domains:
+            if domain.primary_domain:
+                break
+            offset += domain.duration
+        return int(offset * 1000)
