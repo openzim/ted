@@ -46,9 +46,30 @@ def config(zim: Archive) -> schemas.Config:
     return schemas.Config.model_validate(read_json(zim, "config.json"))
 
 
+def read_list(
+    zim: Archive, config: schemas.Config, path: str, count: int
+) -> list[schemas.TalkPreview]:
+    """Talks of a list, read from all its pages"""
+
+    nb_pages = max(1, -(-count // config.page_size))
+    talks = []
+    for page in range(nb_pages):
+        page_talks = schemas.TalksPage.model_validate(
+            read_json(zim, f"{path}/{page}.json")
+        ).talks
+        # all pages are full, but the last one
+        if page < nb_pages - 1:
+            assert len(page_talks) == config.page_size
+        talks += page_talks
+    assert len(talks) == count
+    # and there is no page after the last one
+    assert not zim.has_entry_by_path(f"{path}/{nb_pages}.json")
+    return talks
+
+
 @pytest.fixture(scope="module")
-def talks(zim: Archive) -> list[schemas.TalkPreview]:
-    return schemas.Talks.model_validate(read_json(zim, "talks.json")).talks
+def talks(zim: Archive, config: schemas.Config) -> list[schemas.TalkPreview]:
+    return read_list(zim, config, "lists/all/newest", config.talks_count)
 
 
 def test_zim_file_exists():
@@ -97,7 +118,7 @@ def test_user_interface_assets(zim: Archive):
         assert zim.has_entry_by_path(path), path
     # an interface which does not know about talks would be of little use
     code = "".join(bytes(zim.get_item(path).content).decode() for path in scripts)
-    assert "talks.json" in code
+    assert "lists/all/newest" in code
     assert "config.json" in code
 
 
@@ -117,9 +138,10 @@ def test_talks(talks: list[schemas.TalkPreview]):
     assert len(talks) >= MIN_TALKS
     assert len({talk.id for talk in talks}) == len(talks)
     assert STABLE_TALK_ID in {talk.id for talk in talks}
-    # most recently published first
+    # most recently published first, each talk knowing its position
     dates = [talk.published_at for talk in talks if talk.published_at]
     assert dates == sorted(dates, reverse=True)
+    assert [talk.rank for talk in talks] == list(range(len(talks)))
     for talk in talks:
         assert talk.title
         assert talk.speaker
@@ -128,7 +150,17 @@ def test_talks(talks: list[schemas.TalkPreview]):
         assert talk.topics
 
 
-def test_topics(zim: Archive, talks: list[schemas.TalkPreview]):
+def test_most_viewed_talks(
+    zim: Archive, config: schemas.Config, talks: list[schemas.TalkPreview]
+):
+    popular = read_list(zim, config, "lists/all/popular", config.talks_count)
+    # the same talks, in another order
+    assert sorted(talk.id for talk in popular) == sorted(talk.id for talk in talks)
+    views = [talk.views for talk in popular if talk.views is not None]
+    assert views == sorted(views, reverse=True)
+
+
+def test_topics(zim: Archive, config: schemas.Config, talks: list[schemas.TalkPreview]):
     topics = schemas.Topics.model_validate(read_json(zim, "topics.json")).topics
     assert len(topics) >= MIN_TOPICS
     slugs = {topic.slug for topic in topics}
@@ -137,30 +169,43 @@ def test_topics(zim: Archive, talks: list[schemas.TalkPreview]):
     assert slugs == {slug for talk in talks for slug in talk.topics}
     counts = [topic.talks_count for topic in topics]
     assert counts == sorted(counts, reverse=True)
-    by_slug = {topic.slug: topic for topic in topics}
-    assert by_slug["drawing"].talks_count == sum(
-        1 for talk in talks if "drawing" in talk.topics
-    )
+    # each topic lists its talks, most recent first, as the list of all talks does
+    for topic in topics:
+        of_topic = read_list(
+            zim, config, f"lists/topics/{topic.slug}", topic.talks_count
+        )
+        assert of_topic == [talk for talk in talks if topic.slug in talk.topics]
 
 
 def test_titles(zim: Archive, config: schemas.Config, talks: list[schemas.TalkPreview]):
+    nb_pages = max(1, -(-len(talks) // config.page_size))
+    titles: dict[str, dict[str, str]] = {}
     for language in config.languages:
-        titles = schemas.Titles.model_validate(
-            read_json(zim, f"titles/{language.code}.json")
-        )
-        assert titles.language == language.code
+        titles[language.code] = {}
+        for page in range(nb_pages):
+            titles_page = schemas.TitlesPage.model_validate(
+                read_json(zim, f"titles/{language.code}/{page}.json")
+            )
+            assert titles_page.language == language.code
+            # a page of titles is about the talks of the same page of all talks
+            on_page = {
+                talk.id
+                for talk in talks[
+                    page * config.page_size : (page + 1) * config.page_size
+                ]
+            }
+            assert set(titles_page.titles) <= on_page
+            titles[language.code].update(titles_page.titles)
         # only titles which differ from the default one of their talk are there
         in_language = {
             talk.id: talk for talk in talks if language.code in talk.languages
         }
-        assert set(titles.titles) <= set(in_language)
-        for talk_id, title in titles.titles.items():
+        assert set(titles[language.code]) <= set(in_language)
+        for talk_id, title in titles[language.code].items():
             assert title
             assert title != in_language[talk_id].title
-    french = schemas.Titles.model_validate(read_json(zim, "titles/fr.json"))
-    assert STABLE_TALK_ID in french.titles
-    english = schemas.Titles.model_validate(read_json(zim, "titles/en.json"))
-    assert STABLE_TALK_ID not in english.titles
+    assert STABLE_TALK_ID in titles["fr"]
+    assert STABLE_TALK_ID not in titles["en"]
 
 
 def test_every_talk_is_complete(zim: Archive, talks: list[schemas.TalkPreview]):
@@ -191,8 +236,10 @@ def test_every_talk_is_complete(zim: Archive, talks: list[schemas.TalkPreview]):
             assert content.startswith(b"WEBVTT"), subtitle.path
             assert b"-->" in content, subtitle.path
 
-        # related talks are only listed when they are in the ZIM
-        assert set(talk.related) <= {other.slug for other in talks}
+        # what to watch next: other talks of the ZIM, as lists show them
+        assert preview not in talk.suggested
+        assert all(other in talks for other in talk.suggested)
+        assert len({other.id for other in talk.suggested}) == len(talk.suggested)
 
         # readers find the talk through their search
         search_entry = zim.get_item(f"index/{talk.slug}")

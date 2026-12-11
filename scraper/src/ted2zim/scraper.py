@@ -24,7 +24,7 @@ from zimscraperlib.zim.metadata import (
 )
 
 from ted2zim import languages as tedlang
-from ted2zim import paths, schemas
+from ted2zim import listings, paths, schemas
 from ted2zim.constants import ALL, MATCHING, NONE, ROOT_DIR, SCRAPER, get_logger
 from ted2zim.media.cache import OptimizationCache
 from ted2zim.media.images import ImageFetcher
@@ -696,7 +696,6 @@ class Ted2Zim:
     def add_listings(self, processed: Sequence[ProcessedTalk], output: Output):
         """Adds the JSON files describing the talks which are in the output"""
 
-        slugs = {item.talk.slug for item in processed}
         # most recently published first, talks without a date last
         ordered = sorted(
             processed,
@@ -705,45 +704,78 @@ class Ted2Zim:
             ),
             reverse=True,
         )
+        previews = [
+            schemas.TalkPreview(
+                id=item.talk.id,
+                rank=rank,
+                slug=item.talk.slug,
+                title=item.talk.title,
+                speaker=item.talk.speaker,
+                duration=item.talk.video.duration or 0,
+                published_at=_iso_date(item.talk.video.published_at),
+                views=item.talk.video.viewed_count,
+                audio_language=item.talk.audio_language,
+                languages=list(item.talk.translations),
+                topics=[topic.slug for topic in item.talk.video.topics],
+            )
+            for rank, item in enumerate(ordered)
+        ]
 
+        # lists of talks, in pages
+        self._add_list(paths.ALL_NEWEST, previews, output)
+        self._add_list(paths.ALL_POPULAR, listings.by_popularity(previews), output)
         topics: dict[str, schemas.TopicInfo] = {}
-        titles: dict[str, dict[str, str]] = {}
+        talks_of_topics: dict[str, list[schemas.TalkPreview]] = {}
+        for item, preview in zip(ordered, previews, strict=True):
+            for topic in item.talk.video.topics:
+                if topic.slug not in topics:
+                    topics[topic.slug] = schemas.TopicInfo(
+                        slug=topic.slug, name=topic.name, talks_count=0
+                    )
+                    talks_of_topics[topic.slug] = []
+                # a talk listing a topic twice is listed once
+                if preview not in talks_of_topics[topic.slug][-1:]:
+                    topics[topic.slug].talks_count += 1
+                    talks_of_topics[topic.slug].append(preview)
+        for slug, talks in talks_of_topics.items():
+            self._add_list(paths.topic_list(slug), talks, output)
+
+        # titles in each language, by page of the list of all talks
         language_details: dict[str, schemas.LanguageInfo] = {}
-        previews = []
-        for item in ordered:
+        nb_pages = len(listings.paginate(previews))
+        titles: dict[str, list[dict[str, str]]] = {}
+        for item, preview in zip(ordered, previews, strict=True):
             talk = item.talk
-            for topic in talk.video.topics:
-                info = topics.setdefault(
-                    topic.slug,
-                    schemas.TopicInfo(slug=topic.slug, name=topic.name, talks_count=0),
-                )
-                info.talks_count += 1
             for language, translation in talk.translations.items():
-                # the title lists of talks already show is not said again: for
-                # most talks, this is the whole of the English file
-                titles.setdefault(language, {})
-                if translation.title != talk.title:
-                    titles[language][talk.id] = translation.title
                 if language not in language_details:
                     language_details[language] = self._language_info(talk, language)
+                    titles[language] = [{} for _ in range(nb_pages)]
                 language_details[language].talks_count += 1
-            previews.append(
-                schemas.TalkPreview(
-                    id=talk.id,
-                    slug=talk.slug,
-                    title=talk.title,
-                    speaker=talk.speaker,
-                    duration=talk.video.duration or 0,
-                    published_at=_iso_date(talk.video.published_at),
-                    views=talk.video.viewed_count,
-                    audio_language=talk.audio_language,
-                    languages=list(talk.translations),
-                    topics=[topic.slug for topic in talk.video.topics],
+                # the title lists of talks already show is not said again: for
+                # most talks, this is the whole of English
+                if translation.title != talk.title:
+                    page = preview.rank // listings.PAGE_SIZE
+                    titles[language][page][talk.id] = translation.title
+        for language, pages in titles.items():
+            for page, page_titles in enumerate(pages):
+                output.add_file(
+                    paths.titles_page(language, page),
+                    content=schemas.TitlesPage(
+                        language=language, titles=page_titles
+                    ).to_json(),
+                    mimetype="application/json",
                 )
+
+        # talks themselves, each with what to watch next
+        suggester = listings.Suggester(previews)
+        for item, preview in zip(ordered, previews, strict=True):
+            talk = item.talk
+            suggested = suggester.suggest(
+                preview, [related.slug for related in talk.video.related_videos]
             )
             output.add_file(
                 paths.talk(talk.slug),
-                content=self._talk_detail(item, slugs).to_json(),
+                content=self._talk_detail(item, suggested).to_json(),
                 mimetype="application/json",
             )
             output.add_search_entry(
@@ -760,19 +792,6 @@ class Ted2Zim:
                 route=f"talks/{talk.slug}",
             )
 
-        for language, language_titles in titles.items():
-            output.add_file(
-                paths.titles(language),
-                content=schemas.Titles(
-                    language=language, titles=language_titles
-                ).to_json(),
-                mimetype="application/json",
-            )
-        output.add_file(
-            paths.TALKS,
-            content=schemas.Talks(talks=previews).to_json(),
-            mimetype="application/json",
-        )
         output.add_file(
             paths.TOPICS,
             content=schemas.Topics(
@@ -790,6 +809,7 @@ class Ted2Zim:
                 mode=self.mode,  # pyright: ignore[reportArgumentType]
                 playlist=self.playlist_info,
                 talks_count=len(previews),
+                page_size=listings.PAGE_SIZE,
                 languages=sorted(
                     language_details.values(),
                     key=lambda language: (-language.talks_count, language.code),
@@ -802,6 +822,19 @@ class Ted2Zim:
             ).to_json(),
             mimetype="application/json",
         )
+
+    @staticmethod
+    def _add_list(
+        list_path: str, talks: Sequence[schemas.TalkPreview], output: Output
+    ) -> None:
+        """Adds the pages of a list of talks"""
+
+        for page, page_talks in enumerate(listings.paginate(talks)):
+            output.add_file(
+                paths.list_page(list_path, page),
+                content=schemas.TalksPage(talks=page_talks).to_json(),
+                mimetype="application/json",
+            )
 
     @staticmethod
     def _language_info(
@@ -830,7 +863,9 @@ class Ted2Zim:
             talks_count=0,
         )
 
-    def _talk_detail(self, item: ProcessedTalk, slugs: set[str]) -> schemas.TalkDetail:
+    def _talk_detail(
+        self, item: ProcessedTalk, suggested: list[schemas.TalkPreview]
+    ) -> schemas.TalkDetail:
         talk = item.talk
         video = talk.video
         known_languages = talk.languages
@@ -878,11 +913,7 @@ class Ted2Zim:
                 for topic in video.topics
             ],
             subtitles=subtitles,
-            related=[
-                related.slug
-                for related in video.related_videos
-                if related.slug in slugs
-            ],
+            suggested=suggested,
             video_path=paths.video(talk.id, self.video_format),
             thumbnail_path=paths.thumbnail(talk.id) if item.has_thumbnail else None,
         )

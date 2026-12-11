@@ -5,13 +5,28 @@ them in every JSON entry.
 """
 
 CONFIG = "config.json"
-TALKS = "talks.json"
 TOPICS = "topics.json"
 FAVICON = "favicon.png"
 
+# Sets of pages listing all talks, in the orders readers can ask for
+ALL_NEWEST = "lists/all/newest"
+ALL_POPULAR = "lists/all/popular"
 
-def titles(language: str) -> str:
-    return f"titles/{language}.json"
+
+def topic_list(slug: str) -> str:
+    """Set of pages listing the talks of a topic, most recent first"""
+
+    return f"lists/topics/{slug}"
+
+
+def list_page(list_path: str, page: int) -> str:
+    return f"{list_path}/{page}.json"
+
+
+def titles_page(language: str, page: int) -> str:
+    """Titles in a language of the talks of a page of the list of all talks"""
+
+    return f"titles/{language}/{page}.json"
 
 
 def talk(slug: str) -> str:

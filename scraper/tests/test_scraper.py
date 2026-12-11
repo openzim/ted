@@ -440,6 +440,7 @@ def test_add_listings(make_scraper, tmp_path):
         topics=["science", "art"],
         related=["newer", "not_in_zim"],
         published_at="2019-01-01T00:00:00Z",
+        viewedCount=500,
     )
     newer = make_talk(
         "2",
@@ -449,8 +450,11 @@ def test_add_listings(make_scraper, tmp_path):
         languages=[],
         topics=["science"],
         published_at="2021-06-01T00:00:00Z",
+        viewedCount=10,
     )
-    undated = make_talk("3", "undated", published_at=None, topics=["art"])
+    undated = make_talk(
+        "3", "undated", published_at=None, topics=["art"], viewedCount=9000
+    )
     folder = tmp_path / "zim"
     scraper.add_listings(
         [
@@ -480,16 +484,39 @@ def test_add_listings(make_scraper, tmp_path):
     assert (french.name, french.endonym) == ("Name of fr", "Endonym of fr")
     assert config.languages[1].name == "Spanish"
 
-    talks = schemas.Talks.model_validate_json((folder / "talks.json").read_text())
+    assert config.page_size == 120
+
+    def read_list(path: str) -> list[schemas.TalkPreview]:
+        return schemas.TalksPage.model_validate_json(
+            (folder / path / "0.json").read_text()
+        ).talks
+
+    talks = read_list("lists/all/newest")
     # most recent first, undated last
-    assert [talk.slug for talk in talks.talks] == ["newer", "older", "undated"]
-    preview = talks.talks[1]
+    assert [talk.slug for talk in talks] == ["newer", "older", "undated"]
+    assert [talk.rank for talk in talks] == [0, 1, 2]
+    # a few talks make a single page
+    assert not (folder / "lists/all/newest/1.json").exists()
+    # most viewed first
+    assert [talk.slug for talk in read_list("lists/all/popular")] == [
+        "undated",
+        "older",
+        "newer",
+    ]
+    # talks of a topic, most recent first, with their rank among all talks
+    art = read_list("lists/topics/art")
+    assert [(talk.slug, talk.rank) for talk in art] == [("older", 1), ("undated", 2)]
+    assert [talk.slug for talk in read_list("lists/topics/science")] == [
+        "newer",
+        "older",
+    ]
+    preview = talks[1]
     assert preview.title == "older in en"
     assert preview.speaker == "Jane Doe"
     assert preview.published_at == "2019-01-01"
     assert preview.languages == ["en", "fr"]
     assert preview.topics == ["science", "art"]
-    assert talks.talks[2].published_at == ""
+    assert talks[2].published_at == ""
 
     topics = schemas.Topics.model_validate_json((folder / "topics.json").read_text())
     assert [(topic.slug, topic.talks_count) for topic in topics.topics] == [
@@ -497,20 +524,16 @@ def test_add_listings(make_scraper, tmp_path):
         ("science", 2),
     ]
 
-    titles = schemas.Titles.model_validate_json(
-        (folder / "titles" / "fr.json").read_text()
+    titles = schemas.TitlesPage.model_validate_json(
+        (folder / "titles" / "fr" / "0.json").read_text()
     )
-    assert titles == schemas.Titles(language="fr", titles={"1": "older in fr"})
+    assert titles == schemas.TitlesPage(language="fr", titles={"1": "older in fr"})
     # titles which lists already show are not said again
-    english = schemas.Titles.model_validate_json(
-        (folder / "titles" / "en.json").read_text()
+    english = schemas.TitlesPage.model_validate_json(
+        (folder / "titles" / "en" / "0.json").read_text()
     )
-    assert english == schemas.Titles(language="en", titles={})
-    assert {path.stem for path in (folder / "titles").iterdir()} == {
-        "en",
-        "es",
-        "fr",
-    }
+    assert english == schemas.TitlesPage(language="en", titles={})
+    assert {path.name for path in (folder / "titles").iterdir()} == {"en", "es", "fr"}
 
     detail = schemas.TalkDetail.model_validate_json(
         (folder / "talks" / "older.json").read_text()
@@ -519,7 +542,9 @@ def test_add_listings(make_scraper, tmp_path):
     assert detail.translations["fr"].title == "older in fr"
     assert detail.video_path == "videos/1/video.webm"
     assert detail.thumbnail_path == "videos/1/thumbnail.webp"
-    assert detail.related == ["newer"]
+    # TED's pick which is in the ZIM, then the talk sharing a topic
+    assert [talk.slug for talk in detail.suggested] == ["newer", "undated"]
+    assert detail.suggested[0].title == "newer in es"
     assert detail.event == "TED2020"
     assert detail.recorded_on == "2020-02-03"
     assert [topic.name for topic in detail.topics] == ["science", "art"]
