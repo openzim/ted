@@ -1,19 +1,15 @@
-import datetime as dt
 import json
 import pathlib
 import subprocess
 import sys
-import time
-import urllib.parse
-from http import HTTPStatus
 
 import requests
-from kiwixstorage import KiwixStorage
 from slugify import slugify
 from zimscraperlib.logging import nicer_args_join
 
 from ted2zim.constants import NAME, REQUESTS_TIMEOUT, get_logger
-from ted2zim.utils import get_all_topics, get_temp_fpath, request_url
+from ted2zim.ted.api import TedApi
+from ted2zim.ted.client import TedClient
 
 logger = get_logger()
 
@@ -43,6 +39,7 @@ class TedHandler:
             pathlib.Path(self.metadata_from) if self.metadata_from else None
         )
         self.metadata = {}  # custom metadata holder
+        self.api = TedApi(TedClient())
 
     @property
     def ted2zim_exe(self):
@@ -55,120 +52,29 @@ class TedHandler:
             return [sys.executable, cmd]
         return [sys.argv[0].replace(f"{cmd}-multi", cmd)]
 
-    @staticmethod
-    def compute_format(item, fmt, mode):
+    def compute_format(self, item, fmt, mode):
         # a few TED topics are padded with spaces ; they have to be queried verbatim
         # but must not leak into ZIM names
         identity = item.strip().replace(" ", "-")
-        slug = TedHandler.get_playlist_slug(item) if mode == "playlist" else identity
+        # asking TED for the slug of a playlist is only worth it when it is used
+        slug = (
+            self.get_playlist_slug(item)
+            if mode == "playlist" and "{slug}" in fmt
+            else identity
+        )
         return fmt.format(identity=identity, period="{}", slug=slug.replace("_", "-"))
 
-    @staticmethod
-    def get_playlist_slug(item):
-        partial_url = f"https://www.ted.com/playlists/{item}/"
-        for attempt in range(5):
-            resp = requests.get(
-                partial_url, allow_redirects=True, timeout=REQUESTS_TIMEOUT
-            )
-            if resp.status_code == HTTPStatus.OK:
-                # we get the slug from the final url after the partial url gets
-                # redirected
-                return slugify(
-                    urllib.parse.unquote(resp.url.replace(partial_url, "")),
-                    separator="-",
-                )
-            time.sleep(30 * attempt)
-        raise Exception(f"Could not get slug for playlist {item}")
+    def get_playlist_slug(self, item):
+        """Slug of a playlist, with dashes, e.g. the-most-popular-ted-talks"""
 
-    @staticmethod
-    def download_playlists_list_from_site(topics_list):
-        records = []
-        for topic in topics_list:
-            logger.debug(f"Getting playlists related to {topic}")
-            playlist_sub_list = json.loads(
-                request_url(
-                    "https://www.ted.com/playlists/browse.json?topics="
-                    f"{urllib.parse.quote_plus(topic)}"
-                ).text
-            )
-            for record in playlist_sub_list["records"]:
-                if record not in records:
-                    records.append(record)
-            logger.debug("..OK")
-        return records
-
-    def download_playlists_list_from_cache(self, key, s3_storage):
-        with get_temp_fpath() as fpath:
-            if not s3_storage.has_object(key):
-                return False
-            try:
-                meta = s3_storage.get_object_stat(key).meta
-                if dt.datetime.fromisoformat(
-                    meta.get("retrieved_on")
-                ) > dt.datetime.now(dt.UTC) - dt.timedelta(days=7):
-                    s3_storage.download_file(key, fpath)
-                else:
-                    logger.debug(
-                        "playlists_list.json in optimization cache is too old to be "
-                        "used"
-                    )
-                    return False
-            except Exception as exc:
-                logger.error(f"{key} failed to download from cache: {exc}")
-                return False
-            logger.info(f"downloaded playlist list from cache at {key}")
-            with open(fpath) as fp:
-                json_data = json.load(fp)
-
-            return json_data
-
-    def upload_playlists_list_to_cache(self, playlists_list, key, s3_storage):
-        with get_temp_fpath() as fpath:
-            with open(fpath, "w") as fp:
-                json.dump(playlists_list, fp)
-            try:
-                s3_storage.upload_file(
-                    fpath,
-                    key,
-                    meta={"retrieved_on": dt.datetime.now(dt.UTC).isoformat()},
-                )
-            except Exception as exc:
-                logger.error(f"{key} failed to upload to cache: {exc}")
-            else:
-                logger.info(f"successfully uploaded playlist list to cache at {key}")
+        return slugify(self.api.get_playlist(item).slug, separator="-")
 
     def get_list_of_all(self, mode):
-        """returns a list of topics or playlists"""
-        topics_list = get_all_topics()
+        """Names of all topics, or IDs of all playlists"""
+
         if mode == "topic":
-            return topics_list
-
-        # mode is playlist
-        s3_url_with_credentials = None
-        s3_arg = "--optimization-cache"
-        for index, arg in enumerate(self.extra_args):
-            if arg.startswith(s3_arg):
-                s3_url_with_credentials = (
-                    arg[len(s3_arg) + 1 :] if "=" in arg else self.extra_args[index + 1]
-                )
-                break
-
-        if s3_url_with_credentials:
-            s3_storage = KiwixStorage(s3_url_with_credentials)
-            if not s3_storage.check_credentials(
-                list_buckets=True, bucket=True, write=True, read=True, failsafe=True
-            ):
-                logger.error("S3 credential check failed. Continuing without S3")
-                return self.download_playlists_list_from_site(topics_list)
-
-            key = "playlists_list.json"
-            playlists_list = self.download_playlists_list_from_cache(key, s3_storage)
-            if not playlists_list:
-                logger.debug("Attempting to retrieve playlists list from TED")
-                playlists_list = self.download_playlists_list_from_site(topics_list)
-                self.upload_playlists_list_to_cache(playlists_list, key, s3_storage)
-            return playlists_list
-        return self.download_playlists_list_from_site(topics_list)
+            return self.api.get_topic_names()
+        return [playlist.id for playlist in self.api.get_playlists()]
 
     def log_run_result(self, success, process):
         if success:
@@ -203,10 +109,8 @@ class TedHandler:
                 logger.info(f"Found {len(self.topics)} topics to scrape")
         elif mode == "playlist":
             if self.playlists == ["all"]:
-                self.playlists = [
-                    str(playlist["id"])
-                    for playlist in self.get_list_of_all(mode="playlist")
-                ]
+                self.playlists = self.get_list_of_all(mode="playlist")
+                logger.info(f"Found {len(self.playlists)} playlists to scrape")
             # automatically set self.indiv_zims if not already set and multiple
             # playlists
             if len(self.playlists) > 1 and not self.indiv_zims:
@@ -237,6 +141,11 @@ class TedHandler:
                 logger.info(f"Starting {NAME}-multi scraper for playlists")
                 return self.handle_indiv_playlists()
             return self.handle_single_zim(mode="playlist")
+
+        if not self.topics:
+            # nothing for us to split (--links, or a single --playlist): the
+            # arguments are those of ted2zim
+            return self.handle_single_zim(mode=None)
 
     def run_indiv_zim_mode(self, item, mode):
         """run ted2zim for an individual topic/playlist"""
@@ -307,7 +216,7 @@ class TedHandler:
                 "--playlist",
                 self.playlists[0],
             ]
-        else:
+        elif mode is not None:
             raise ValueError(f"Unsupported mode {mode}")
         args += self.extra_args
         if self.debug:

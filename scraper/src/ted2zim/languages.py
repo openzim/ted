@@ -8,15 +8,6 @@ from ted2zim.constants import (
 logger = get_logger()
 
 
-def get_display_name(lang_code, lang_name):
-    """Display name for language"""
-
-    lang_info = get_language_or_none(lang_code)
-    if lang_code != "en" and lang_info and lang_info.native:
-        return lang_info.native + " - " + lang_name
-    return lang_name
-
-
 def append_part1_or_part3(lang_code_list, lang_info):
     """Fills missing ISO languages codes for all in list
 
@@ -41,17 +32,23 @@ def append_part1_or_part3(lang_code_list, lang_info):
         logger.error(f"Language {supplied_lang} is not supported by TED")
 
 
-def to_ted_langcodes(languages):
+def to_ted_langcodes(languages, *, strict=False):
     """Converts languages queries into TED language codes
 
     Examples:
         ["English", "fr", "hin"] => ["en", "fr", "hi"]
         ["chi", "fake"] => ["zh", "zh-cn", "zh-tw"]
+
+    strict: whether an unknown language is an error rather than ignored
     """
 
     lang_code_list = []
     for lang in languages:
         lang_info = get_language_or_none(lang)
+        if not lang_info:
+            if strict:
+                raise ValueError(f"Unknown language: {lang!r}")
+            continue
         if lang_info:
             if lang_info.querytype == "purecode":
                 append_part1_or_part3(lang_code_list, lang_info)

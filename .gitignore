@@ -366,15 +366,6 @@ pyrightconfig.json
 # End of https://www.toptal.com/developers/gitignore/api/linux,macos,python,database,visualstudiocode,intellij
 
 
-# assets that we download
-scraper/src/ted2zim/templates/assets/videojs/
-scraper/src/ted2zim/templates/assets/jquery.min.js
-scraper/src/ted2zim/templates/assets/tomselect/
-scraper/src/ted2zim/templates/assets/ogvjs/
-scraper/src/ted2zim/templates/assets/videojs-ogvjs.js
-scraper/src/ted2zim/templates/assets/polyfills.js
-scraper/src/ted2zim/templates/assets/webp-hero.bundle.js
-
 # output and tmp dir
 output
 tmp

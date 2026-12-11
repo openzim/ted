@@ -1,7 +1,13 @@
 import argparse
 import logging
 
-from ted2zim.constants import NAME, SCRAPER, get_logger, set_debug
+from ted2zim.constants import (
+    EXIT_CODE_BLOCKED,
+    NAME,
+    SCRAPER,
+    get_logger,
+    set_debug,
+)
 from ted2zim.utils import has_argument
 
 
@@ -87,8 +93,9 @@ def main():
         not args.playlists
         and not args.topics
         and not has_argument("playlist", extra_args)
+        and not has_argument("links", extra_args)
     ):
-        parser.error("Please provide topic(s) and/or playlist(s) to scrape")
+        parser.error("Please provide topic(s), playlist(s) or links to scrape")
 
     # prevent setting --title and --description
     for arg in ("name", "title", "description", "zim-file"):
@@ -109,10 +116,14 @@ def main():
     # local import so debug logging is configured before pulling in the heavy
     # scraper module and its dependencies
     from ted2zim.multi.scraper import TedHandler  # noqa: PLC0415
+    from ted2zim.ted.client import TedBlockedError  # noqa: PLC0415
 
     try:
         handler = TedHandler(dict(args._get_kwargs()), extra_args=extra_args)
         raise SystemExit(handler.run())
+    except TedBlockedError as exc:
+        logger.error(f"FAILED. {exc}")
+        raise SystemExit(EXIT_CODE_BLOCKED) from None
     except Exception as exc:
         logger.error(f"FAILED. An error occurred: {exc}")
         if args.debug:

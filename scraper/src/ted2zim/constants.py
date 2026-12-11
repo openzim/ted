@@ -10,76 +10,7 @@ NAME = ROOT_DIR.name
 
 SCRAPER = f"{NAME} {__version__}"
 
-BASE_URL = "https://ted.com/"
-
-GRAPHQL_URL = "https://gql.ted.com/graphql"
-
-# GraphQL operation used by https://www.ted.com/talks to list the talks of a topic.
-# Only the talk slug is of interest to us, all other details are fetched from the
-# talk page itself.
-SEARCH_QUERY_NAME = "TalkIndexSearch"
-
-SEARCH_QUERY = """\
-query TalkIndexSearch(
-  $q: String!
-  $filters: SearchTalkFilters!
-  $sort: SearchTalkSort!
-  $page: Int!
-  $perPage: Int!
-) {
-  search(
-    q: $q
-    category: VIDEOS
-    talkFilters: $filters
-    talkSort: $sort
-    page: $page
-    perPage: $perPage
-  ) {
-    status
-    results {
-      __typename
-      ... on SearchTalk {
-        slug
-      }
-    }
-    pageInfo {
-      page
-      pageCount
-      totalCount
-    }
-  }
-}
-"""
-
-# server-side maximum, larger values are silently capped to this one
-SEARCH_RESULTS_PER_PAGE = 30
-
-# GraphQL operation listing the topics of https://www.ted.com/talks, as the facets
-# of an unfiltered talks search. Only topics which have at least one talk are
-# listed, which is what we want when scraping "all" topics.
-TOPICS_QUERY_NAME = "TalkIndexTopics"
-
-TOPICS_QUERY = """\
-query TalkIndexTopics {
-  search(
-    q: ""
-    category: VIDEOS
-    talkFilters: {}
-    talkSort: NEWEST
-    page: 1
-    perPage: 1
-  ) {
-    status
-    talkFacets {
-      topics {
-        value
-        count
-      }
-    }
-  }
-}
-"""
-
+# values of --subtitles, besides a list of languages
 MATCHING = "matching"
 ALL = "all"
 NONE = "none"
@@ -89,29 +20,12 @@ TEDLANGS = {
     "mappings": {"zh": ["zh-cn", "zh-tw"], "pt": ["pt-br"], "fr": ["fr-ca"]},
 }
 
+# seconds, for the few requests which are not sent to TED
 REQUESTS_TIMEOUT = 30
 
-# GraphQL operation returning the transcript of a talk in a given language, used
-# by the transcript tab of a talk page. Cue times are in milliseconds, relative to
-# the talk video.
-TRANSCRIPT_QUERY_NAME = "Transcript"
-
-TRANSCRIPT_QUERY = """\
-query Transcript($id: ID!, $language: String!) {
-  translation(videoId: $id, language: $language) {
-    paragraphs {
-      cues {
-        text
-        time
-        endTime
-      }
-    }
-  }
-}
-"""
-
-# minimum number of seconds between two progress log lines of a long operation
-PROGRESS_LOG_INTERVAL = 30
+# What the scraper exits with when TED blocks it: the run is not at fault, and
+# is worth trying again later
+EXIT_CODE_BLOCKED = 3
 
 
 class Global:

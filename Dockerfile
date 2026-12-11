@@ -15,7 +15,7 @@ LABEL org.opencontainers.image.source=https://github.com/openzim/ted
 # Install necessary packages
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      locales-all wget unzip ffmpeg curl libmagic1 \
+      ffmpeg curl unzip libmagic1 \
  && rm -rf /var/lib/apt/lists/* \
  && python -m pip install --no-cache-dir -U \
       pip
@@ -30,7 +30,7 @@ RUN curl -fsSL https://deno.land/install.sh | sh -s \
 
 # Copy pyproject.toml and its dependencies
 COPY README.md /src/
-COPY scraper/pyproject.toml scraper/openzim.toml /src/scraper/
+COPY scraper/pyproject.toml /src/scraper/
 COPY scraper/src/ted2zim/__about__.py /src/scraper/src/ted2zim/__about__.py
 
 # Install Python dependencies
