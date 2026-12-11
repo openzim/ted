@@ -58,12 +58,22 @@ export function parseVtt(document: string): Cue[] {
 const PAUSE = 2
 /** Characters after which a paragraph ends with its sentence */
 const LONG_PARAGRAPH = 500
-const END_OF_SENTENCE = /[.!?。！？…]["'»”)\]]*$/
+/**
+ * End of a sentence, in the scripts which mark it: Latin, Greek and Cyrillic,
+ * Chinese and Japanese, Arabic and Urdu, Devanagari, Burmese, Armenian,
+ * Ethiopic, Khmer
+ */
+const END_OF_SENTENCE = /[.!?。！？…؟۔।॥။։።។]["'»”)\]」』]*$/
+/**
+ * Characters after which a paragraph ends anyway: Thai or Lao do not mark the
+ * end of sentences, and subtitles in Japanese often leave the mark out
+ */
+const TOO_LONG_PARAGRAPH = 2 * LONG_PARAGRAPH
 
 /**
  * Cues gathered in paragraphs, for a transcript to be read rather than a list
  * of subtitles: a paragraph ends on a pause of the speaker, or at the end of a
- * sentence once it is long enough.
+ * sentence once it is long enough, or anywhere once it is too long.
  */
 export function toParagraphs(cues: readonly Cue[]): Paragraph[] {
   const paragraphs: Paragraph[] = []
@@ -74,7 +84,7 @@ export function toParagraphs(cues: readonly Cue[]): Paragraph[] {
     const paused = previous !== undefined && cue.start - previous.end >= PAUSE
     const longEnough =
       previous !== undefined && length >= LONG_PARAGRAPH && END_OF_SENTENCE.test(previous.text)
-    if (!current || paused || longEnough) {
+    if (!current || paused || longEnough || length >= TOO_LONG_PARAGRAPH) {
       current = { start: cue.start, cues: [] }
       paragraphs.push(current)
       length = 0

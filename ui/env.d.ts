@@ -28,6 +28,8 @@ declare module 'ogv' {
     volume: number
     muted: boolean
     defaultMuted: boolean
+    /** Stops playback and frees the decoders; playing again starts over */
+    stop(): void
     readonly paused: boolean
     readonly ended: boolean
     readonly seeking: boolean

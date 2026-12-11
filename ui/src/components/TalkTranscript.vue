@@ -43,7 +43,8 @@ async function load() {
 
 function onToggle(event: Event) {
   isOpen.value = (event.target as HTMLDetailsElement).open
-  if (isOpen.value && state.value === 'idle') load()
+  // opening again is the way to try again after a failure
+  if (isOpen.value && (state.value === 'idle' || state.value === 'failed')) load()
 }
 
 // another language: what was read is not the transcript anymore

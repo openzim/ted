@@ -70,6 +70,22 @@ describe('toParagraphs', () => {
     expect(paragraphs.map((paragraph) => paragraph.start)).toEqual([0, 10])
   })
 
+  it('knows the end of sentences of other scripts', () => {
+    const long = 'စကား '.repeat(120)
+    for (const mark of ['။', '।', '؟', '۔', '。', '։', '።']) {
+      const paragraphs = toParagraphs([cue(0, `${long}${mark}`), cue(2, `ဒုတိယ${mark}`)])
+      expect(paragraphs.map((paragraph) => paragraph.cues.length)).toEqual([1, 1])
+    }
+  })
+
+  it('ends a paragraph which is too long, when sentences never seem to end', () => {
+    // subtitles in Thai, or in Japanese as TED has them: no mark to go by
+    const cues = Array.from({ length: 100 }, (_, index) => cue(index * 2, 'あ'.repeat(50)))
+    const paragraphs = toParagraphs(cues)
+    expect(paragraphs).toHaveLength(5)
+    expect(paragraphs.every((paragraph) => paragraph.cues.length === 20)).toBe(true)
+  })
+
   it('ends a long paragraph with its sentence, not in the middle of it', () => {
     const long = 'word '.repeat(60).trim()
     const paragraphs = toParagraphs([

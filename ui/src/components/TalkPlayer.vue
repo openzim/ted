@@ -57,7 +57,9 @@ const OFF = ''
 const mediaEl = ref<MediaElement | null>(null)
 const selected = ref<string>(OFF)
 
-const native = computed(() => canPlayNatively(props.type))
+// ogv.js only plays WebM: anything else is left to the browser, which says so
+// when it cannot play it
+const native = computed(() => props.type !== 'video/webm' || canPlayNatively(props.type))
 
 // ogv.js is only fetched by the browsers which need it
 const fallbackReady = ref(false)
@@ -229,6 +231,16 @@ defineExpose({
   width: 100%;
   height: 100%;
   background: #000;
+}
+
+/*
+ * Subtitles drawn by the browser sit at the bottom of the video, under the
+ * controls whenever these show: lift them above, where the fallback player
+ * draws its own. Browsers without this pseudo-element keep theirs at the bottom.
+ */
+.talk-player__media::-webkit-media-text-track-container {
+  /* the height of the controls, which does not follow the size of the video */
+  transform: translateY(-3.75rem);
 }
 
 .talk-player__subtitles {

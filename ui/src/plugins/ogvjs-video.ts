@@ -72,6 +72,8 @@ class OgvJSVideoElement extends MediaAttachBase {
   #shownCues = ''
   #autoplay = false
   #hasStarted = false
+  /** whether ogv.js took a request to play: it is asked once, not at every media event */
+  #startRequested = false
 
   constructor() {
     super()
@@ -137,9 +139,11 @@ class OgvJSVideoElement extends MediaAttachBase {
   #startPlayback() {
     // Only start playback once: later media events must not resume a video the
     // user has paused.
-    if (!this.#autoplay || this.#hasStarted) return
+    if (!this.#autoplay || this.#hasStarted || this.#startRequested) return
     try {
-      void Promise.resolve(this.#player.play()).catch(() => {
+      const request = this.#player.play()
+      this.#startRequested = true
+      void Promise.resolve(request).catch(() => {
         // Autoplay policies can reject before a user gesture; the play button
         // stays available in that case.
       })
@@ -199,6 +203,11 @@ class OgvJSVideoElement extends MediaAttachBase {
 
   disconnectedCallback() {
     this.#player.pause()
+    // ends the decoders: ogv.js keeps two workers and their WebAssembly memory
+    // alive otherwise, for every talk watched
+    this.#player.stop()
+    this.#hasStarted = false
+    this.#startRequested = false
     this.#trackObserver.disconnect()
     if (this.#cuesTimer) clearInterval(this.#cuesTimer)
     this.#cuesTimer = null

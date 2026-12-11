@@ -66,6 +66,14 @@ describe('TalkPlayer', () => {
     ])
   })
 
+  it('leaves to the browser what ogv.js cannot play either', async () => {
+    vi.mocked(canPlayNatively).mockReturnValue(false)
+    const wrapper = await mountPlayer({ src: './videos/42/video.mp4', type: 'video/mp4' })
+    // the browser fails on it, and the skin says so
+    expect(wrapper.find('video').exists()).toBe(true)
+    expect(wrapper.find('ogvjs-video').exists()).toBe(false)
+  })
+
   it('starts by itself when asked to', async () => {
     const wrapper = await mountPlayer({ autoplay: true })
     expect(wrapper.find('video').attributes('autoplay')).toBeDefined()

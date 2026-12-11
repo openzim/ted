@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Titles of talks are shown in the language of the reader when available (#195)
 - Talk pages suggest what to watch next: talks TED relates to the talk, then talks sharing its topics (#178)
 - Talk pages list the topics of the talk, each leading to the talks of that topic (#179)
-- Talk pages offer the transcript of the talk, in the language it is read in; a click on a paragraph plays the video from there
+- Talk pages offer the transcript of the talk, in the language it is read in; the time of each paragraph plays the video from there
 - Title and description of a talk can be read in any of the languages TED has them in, a choice kept from talk to talk; subtitles follow that language when it is not the one spoken (#191)
 
 ### Changed
