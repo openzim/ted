@@ -17,6 +17,12 @@
 	"talk": {
 		"notFound": "This talk could not be found"
 	},
+	"player": {
+		"subtitles": {
+			"label": "Subtitles",
+			"off": "Off"
+		}
+	},
 	"listing": {
 		"label": "Talks",
 		"filters": "Search and filter talks",

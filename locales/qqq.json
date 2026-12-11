@@ -17,6 +17,12 @@
 	"talk": {
 		"notFound": "Title shown instead of a talk when the requested talk is not in the ZIM."
 	},
+	"player": {
+		"subtitles": {
+			"label": "Label of the menu, below the video of a talk, choosing the language of the subtitles.",
+			"off": "First choice of the subtitles menu: no subtitles are shown."
+		}
+	},
 	"listing": {
 		"label": "Accessible name of a list of talks with its search and filters, read by screen readers only.",
 		"filters": "Accessible name of the form holding the search field and the filters of a list of talks, read by screen readers only.",

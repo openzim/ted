@@ -4,7 +4,13 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import TalkView from './TalkView.vue'
 import { useMainStore } from '@/stores/main'
+import { installFakeTextTracks } from '@/testing/textTracks'
 import type { Config, TalkDetail } from '@/types/zim'
+import { canPlayNatively } from '@/utils/media'
+
+// jsdom plays nothing: stand for a browser which plays the video by itself
+vi.mock('@/utils/media', () => ({ canPlayNatively: vi.fn(() => true) }))
+installFakeTextTracks()
 
 const talk: TalkDetail = {
   id: '42',
@@ -67,11 +73,11 @@ describe('TalkView', () => {
 
   it('plays the video of the talk, with its subtitles', async () => {
     const wrapper = await mountView(async () => talk)
-    const video = wrapper.find('video')
+    const video = wrapper.find('video-player video')
     expect(video.attributes('poster')).toBe('./videos/42/thumbnail.webp')
-    const source = video.find('source')
-    expect(source.attributes('src')).toBe('./videos/42/video.webm')
-    expect(source.attributes('type')).toBe('video/webm')
+    expect(video.attributes('src')).toBe('./videos/42/video.webm')
+    expect(canPlayNatively).toHaveBeenCalledWith('video/webm')
+    expect(video.attributes('aria-label')).toBe('A talk')
     const tracks = video.findAll('track')
     expect(tracks.map((track) => track.attributes('srclang'))).toEqual(['en', 'ar'])
     expect(tracks[1].attributes('src')).toBe('./videos/42/subs/ar.vtt')
@@ -101,6 +107,7 @@ describe('TalkView', () => {
     const wrapper = await mountView(async () => bare)
     expect(wrapper.find('video').attributes('poster')).toBeUndefined()
     expect(wrapper.findAll('track')).toHaveLength(0)
+    expect(wrapper.find('.talk-player__subtitles').exists()).toBe(false)
     expect(wrapper.find('.talk__speaker-photo').exists()).toBe(false)
     expect(wrapper.find('.talk__meta').text()).toBe('')
   })
@@ -158,6 +165,6 @@ describe('TalkView', () => {
     await flushPromises()
     expect(fetchTalk).toHaveBeenCalledTimes(2)
     expect(wrapper.find('h1').text()).toBe('Another talk')
-    expect(wrapper.find('source').attributes('src')).toBe('./videos/43/video.webm')
+    expect(wrapper.find('video').attributes('src')).toBe('./videos/43/video.webm')
   })
 })

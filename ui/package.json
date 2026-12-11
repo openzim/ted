@@ -22,7 +22,9 @@
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.1",
     "@mdi/js": "^7.4.47",
+    "@videojs/html": "^10.9.0",
     "axios": "^1.22.0",
+    "ogv": "^1.9.0",
     "pinia": "^4.1.0",
     "resize-observer-polyfill": "^1.5.1",
     "vue": "^3.5.47",
@@ -50,6 +52,7 @@
     "typescript": "~6.0",
     "typescript-eslint": "^8.75.0",
     "vite": "^8.4.2",
+    "vite-plugin-static-copy": "^4.1.1",
     "vite-plugin-vuetify": "^2.1.3",
     "vitest": "^5.1.2",
     "vue-tsc": "^3.4.1"

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import TalkPlayer from '@/components/TalkPlayer.vue'
 import { useMainStore } from '@/stores/main'
 import type { TalkDetail } from '@/types/zim'
 import { formatMonth } from '@/utils/format'
@@ -56,25 +57,15 @@ const videoType = computed(() => `video/${store.config?.videoFormat ?? 'webm'}`)
       <v-btn color="primary" :to="{ name: 'home' }">{{ t('notFound.backHome') }}</v-btn>
     </div>
     <article v-else>
-      <video
-        :key="talk.id"
+      <TalkPlayer
         class="talk__video"
-        controls
-        playsinline
-        preload="metadata"
-        :autoplay="store.config?.autoplay"
+        :src="zimUrl(talk.videoPath)"
+        :type="videoType"
         :poster="talk.thumbnailPath ? zimUrl(talk.thumbnailPath) : undefined"
-      >
-        <source :src="zimUrl(talk.videoPath)" :type="videoType" />
-        <track
-          v-for="subtitle in talk.subtitles"
-          :key="subtitle.code"
-          kind="subtitles"
-          :src="zimUrl(subtitle.path)"
-          :srclang="subtitle.code"
-          :label="subtitle.name"
-        />
-      </video>
+        :subtitles="talk.subtitles"
+        :autoplay="store.config?.autoplay"
+        :title="translation.title"
+      />
 
       <p class="talk__speaker" dir="auto">{{ talk.speaker }}</p>
       <!-- what comes from TED is not in the language of the interface -->
@@ -115,14 +106,6 @@ const videoType = computed(() => `video/${store.config?.videoFormat ?? 'webm'}`)
 <style scoped>
 .talk {
   max-width: 960px;
-}
-
-.talk__video {
-  display: block;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  border-radius: 8px;
-  background: #000;
 }
 
 .talk__speaker {
