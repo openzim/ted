@@ -18,6 +18,7 @@ ted2zim --topics "ideas studio,drawing,public service,hinduism" \
 In CI the encoded videos come from an S3 optimization cache, so only the first
 run after a change of encoding settings pays for the encoding.
 
-The suite runs from the scraper Docker image (see the `run-integration-tests`
-job of the `Tests` workflow), against `/output/ted_tests.zim` unless
+The suite runs from the scraper Docker image (see the `IntegrationTests`
+workflow, which then serves the ZIM and runs the end-to-end tests of `ui/e2e`
+in a browser), against `/output/ted_tests.zim` unless
 `ZIM_FILE_PATH` says otherwise.
