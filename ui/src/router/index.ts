@@ -1,7 +1,6 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import HomeView from '@/views/HomeView.vue'
 import NotFoundView from '@/views/NotFoundView.vue'
-import TalkView from '@/views/TalkView.vue'
 import TopicView from '@/views/TopicView.vue'
 import TopicsView from '@/views/TopicsView.vue'
 
@@ -28,7 +27,8 @@ const router = createRouter({
     {
       path: '/talks/:slug',
       name: 'talk',
-      component: TalkView,
+      // the player is heavy, and of no use to who only browses lists
+      component: () => import('@/views/TalkView.vue'),
       props: true
     },
     {

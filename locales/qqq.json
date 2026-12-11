@@ -15,7 +15,18 @@
 		"backHome": "Label of the link bringing back to the list of all talks."
 	},
 	"talk": {
-		"notFound": "Title shown instead of a talk when the requested talk is not in the ZIM."
+		"notFound": "Title shown instead of a talk when the requested talk is not in the ZIM.",
+		"views": "Number of times a talk has been viewed on ted.com. {count} is an already shortened number such as \"81M\" or \"1.2K\".",
+		"language": "Label of the menu choosing the language the title and description of a talk are shown in.",
+		"topics": "Title of the list of topics of a talk.",
+		"aboutSpeaker": "Title of the section presenting who gives the talk. Two forms separated by a pipe: one speaker, several speakers.",
+		"watchNext": "Title of the list of talks suggested after a talk.",
+		"transcript": {
+			"title": "Title of the section holding the text of what is said in a talk. It is followed by the name of the language of the transcript.",
+			"failed": "Message shown when the transcript of a talk could not be loaded.",
+			"empty": "Message shown when the transcript of a talk holds no text.",
+			"playFrom": "Accessible name of the button, next to each paragraph of a transcript, which plays the video from that paragraph. {time} is a position in the video such as \"4:03\"."
+		}
 	},
 	"player": {
 		"subtitles": {

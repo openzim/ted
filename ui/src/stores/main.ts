@@ -21,7 +21,9 @@ export const useMainStore = defineStore('main', {
      * Titles of talks by talk ID, by language, for the languages asked so far. A
      * talk whose title in a language is its default title is not listed.
      */
-    titles: {} as Record<string, Record<string, string>>
+    titles: {} as Record<string, Record<string, string>>,
+    /** language the reader chose to read about talks in, which stays from talk to talk */
+    talkLanguage: null as string | null
   }),
   getters: {
     talksBySlug: (state): Map<string, TalkPreview> =>

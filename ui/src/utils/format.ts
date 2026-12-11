@@ -24,3 +24,21 @@ export function formatMonth(isoDate: string, locale: string): string {
     return isoDate.slice(0, 7)
   }
 }
+
+/** A large number the short way of the reader's language, e.g. 81M or 1.2K */
+export function formatCompact(value: number, locale: string): string {
+  try {
+    return new Intl.NumberFormat(locale, {
+      notation: 'compact',
+      maximumFractionDigits: 1
+    }).format(value)
+  } catch {
+    // the reader's language is not one the browser can format numbers in
+    return String(value)
+  }
+}
+
+/** Position in a video, e.g. 4:03, as a duration but rounded down */
+export function formatPosition(seconds: number): string {
+  return formatDuration(Math.floor(Math.max(0, seconds)))
+}

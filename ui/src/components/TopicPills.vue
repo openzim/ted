@@ -48,11 +48,19 @@ defineProps<{
     color 0.15s ease;
 }
 
-.topic-pill:hover,
 .topic-pill:focus-visible {
   border-color: rgb(var(--v-theme-on-surface));
   background: rgb(var(--v-theme-on-surface));
   color: rgb(var(--v-theme-surface));
+}
+
+/* not on touch screens, where a pill would stay highlighted once tapped */
+@media (hover: hover) {
+  .topic-pill:hover {
+    border-color: rgb(var(--v-theme-on-surface));
+    background: rgb(var(--v-theme-on-surface));
+    color: rgb(var(--v-theme-surface));
+  }
 }
 
 .topic-pill__count {

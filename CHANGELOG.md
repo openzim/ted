@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Talks can be searched by title or speaker, sorted (newest, oldest, most viewed, title) and filtered by language and duration; these choices are kept in the address of the page (#56)
 - A page lists all topics of the ZIM, and each topic has a page listing its talks (#233)
 - Titles of talks are shown in the language of the reader when available (#195)
+- Talk pages suggest what to watch next: talks TED relates to the talk, then talks sharing its topics (#178)
+- Talk pages list the topics of the talk, each leading to the talks of that topic (#179)
+- Talk pages offer the transcript of the talk, in the language it is read in; a click on a paragraph plays the video from there
+- Title and description of a talk can be read in any of the languages TED has them in, a choice kept from talk to talk; subtitles follow that language when it is not the one spoken (#191)
 
 ### Changed
 
@@ -26,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Videos are always re-encoded, with the preset matching the requested quality: without `--low-quality`, webm videos were encoded with the low quality preset, and mp4 videos were not re-encoded at all (#160)
 - The ZIM is written as talks are fetched, instead of staging all files on disk first (#21)
 - Identical files are stored once: photo of a speaker giving several talks (#267), subtitles which are the same in two languages (#263)
+- The player is Video.js 10, with the ogv.js fallback for browsers which cannot play WebM ported to its new media elements (#305)
 - **BREAKING** `--languages` only keeps talks spoken in these languages, as documented; talks merely translated into them are kept with `--subtitles-enough` only. They were always kept before
 - `--locale` has no default anymore: the interface follows the language of the reader, unless `--locale` forces one
 - Pictures of talks are wide (640x360) instead of 248x187
@@ -33,6 +38,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Subtitles are chosen in a menu below the video, sized for fingers and scrolling through dozens of languages; the menu of the player itself was too small on touch screens (#236)
+- Talk pages are laid out on a grid which adapts from phones to wide screens, replacing the alignment and margin oddities of the former pages (#281, #282, #283)
 - Long lists of talks are browsed without reloading the page: talks are added as the reader scrolls (#218)
 - The language menu has no empty first entry anymore, and can be searched (#284, #191)
 - Playlists are fetched through TED's GraphQL API: their page does not expose their description anymore, which broke `--playlist` (#302)

@@ -59,7 +59,7 @@ fallback path), kiwix-apple and kiwix-android readers, a full-size ZIM.
 | 1 | Restructure to `scraper/` + `ui/` + `locales/`; multi-stage Dockerfile; CI and QA for both halves | – | done (#308) |
 | 2 | New scraper: GraphQL client with pacing, retries and blockage detection; HLS download; always re-encode with selectable quality; ZIM written on the fly with deduplication; JSON contract; progress file; playlists and `ted2zim-multi` on the new API. Minimal interface on the contract | #21, #71, #117, #138, #160, #186, #193, #263, #267, #296, #302, #304 | done (#309) |
 | 3 | Interface shell: home with fast pagination, language filter, search, topics index, per-topic page, playlist header | #56, #218, #233, #284, #191, #195 | done (#310) |
-| 4 | Talk page: video.js 10, ogv.js fallback, touch-sized subtitle menu, transcript, related talks and topics, layout | #305, #236, #178, #179, #281, #282, #283 | todo |
+| 4 | Talk page: video.js 10, ogv.js fallback, touch-sized subtitle menu, transcript, related talks and topics, layout | #305, #236, #178, #179, #281, #282, #283 | done (#311) |
 | 5 | i18n: gettext catalog to `locales/*.json`, Vuetify's own messages, interface language switcher | #191, #195 | todo |
 | 6 | End-to-end tests in headless Chromium against `kiwix-serve`, wired in CI; daily run against live TED | #286 | todo |
 | 7 | Docs, changelog, `offliner-definition.json`, release issue, final PR | #307 | todo |

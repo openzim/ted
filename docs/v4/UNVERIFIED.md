@@ -39,3 +39,11 @@ at and how.
   plural rules to be given to vue-i18n when their translation arrives.
 - **Real devices.** Timings on slow phones are Chromium with a slowed down
   processor, not phones.
+- **Fallback player on real devices.** Forced in Chromium, the ogv.js path
+  loads, plays, seeks and shows subtitles, also under the kiwix-serve prefix.
+  Not verified: whether an old WebKit loads the cues of a `<track>` on a
+  `<video>` which has no source (the fallback would then play without
+  subtitles), decoding speed on old iPads, fullscreen and autoplay there.
+- **Texts of the player's own controls** ("Captions", "Settings"…) are
+  Video.js's, in English: its locale registry is not wired to the interface
+  language.
