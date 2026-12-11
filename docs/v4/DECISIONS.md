@@ -195,3 +195,43 @@ filtered on if any, else in the language of the interface when talks have
 titles in it, else in the default language of each talk (English when
 translated to, its own language otherwise). This answers #195 without making
 talks disappear for readers whose language has few translations.
+
+## D18 — Subtitles are chosen below the video, not only in the player (#236)
+
+Video.js 10 keeps its captions menu inside the shadow DOM of its skin. Measured
+on a 390 pixels wide screen: entries 32 pixels high, in a list showing three of
+them at a time, for talks which have 30 to 60 subtitle languages. The only
+public knob scales the whole skin. So the page has its own menu right below
+the video: entries 48 pixels high in a list which scrolls. The menu of the
+skin keeps working, it is the only one in fullscreen, and both follow each
+other. Rejected: styling the internals of the skin, which its documentation
+warns against.
+
+## D19 — The ogv.js fallback shows subtitles
+
+The media element ported from openzim/youtube had no text tracks. Talks are
+mostly watched with subtitles, so the port hands its `<track>` children to a
+hidden native `<video>` and draws the current cues over the canvas. Only the
+decoders ogv.js needs for WebM (VP8, VP9, Vorbis, Opus) are shipped: 764 kB
+instead of 4 MB, fetched only by browsers which need them.
+
+## D20 — The player is loaded with the talk page only
+
+Video.js and its skin weigh 430 kB. The talk page is a lazy route: lists of
+talks do not pay for the player.
+
+## D21 — Suggested talks
+
+TED relates three talks to each talk, which are rarely in a ZIM about one
+topic. The page shows those which are, then completes up to eight with talks
+sharing topics with the talk, a topic weighing the less the more talks have
+it: two talks about origami have more in common than two talks about
+technology. Computed in the browser from `talks.json`, no extra data.
+
+## D22 — Legacy Hindi strings are not carried over
+
+The gettext catalog had five Hindi strings for the legacy pages ("Back to the
+list", "Filter by language", "Back to the top", "Page", "TED Talks"). None of
+them is a message of the new interface, and a locale with one or two
+approximate matches would make the interface half Hindi, half English.
+Translations start again from `locales/en.json` on translatewiki.

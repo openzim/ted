@@ -39,3 +39,31 @@ at and how.
   plural rules to be given to vue-i18n when their translation arrives.
 - **Real devices.** Timings on slow phones are Chromium with a slowed down
   processor, not phones.
+- **Fallback player on real devices.** Forced in Chromium, the ogv.js path
+  loads, plays, seeks and shows subtitles, also under the kiwix-serve prefix.
+  Not verified: whether an old WebKit loads the cues of a `<track>` on a
+  `<video>` which has no source (the fallback would then play without
+  subtitles), decoding speed on old iPads, fullscreen and autoplay there.
+- **Texts of the player's own controls** ("Captions", "Settings"…) are
+  Video.js's, in English: its locale registry is not wired to the interface
+  language.
+- **Subtitles above the controls outside Chromium.** Subtitles drawn by the
+  browser are lifted above the controls of the player with a WebKit/Blink
+  pseudo-element, checked in Chromium. Firefox has no such handle: there, a
+  subtitle is covered by the controls while these show (paused, or pointer
+  over the video). Safari has not been tried.
+- **Things the player skin brings which make little sense offline.** Its
+  right-click menu links to videojs.org, and a greyed "cast" button shows in
+  Chromium. Neither makes a request; both were left as they are rather than
+  patching the skin.
+- **A browser which says it may play WebM, then cannot decode it.** The
+  fallback player is chosen from what the browser says about the container,
+  without naming codecs; nothing switches to it when playback then fails.
+- **Positioned subtitles in the fallback player.** It draws every subtitle at
+  the bottom, whatever position its file asks for. TED's files ask for none.
+- **Licence texts of bundled JavaScript.** ogv.js and its codecs ship their
+  licence files; Video.js (Apache-2.0) and the other libraries are minified
+  into the bundle without theirs, as in other openZIM scrapers.
+- **Blocked autoplay with the fallback player.** When the browser refuses to
+  start a video by itself, ogv.js logs a rejection of its own; whether a real
+  browser then starts the picture without sound could not be established.

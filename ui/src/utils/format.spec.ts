@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDuration, formatMonth } from './format'
+import { formatCompact, formatDuration, formatMonth, formatPosition } from './format'
 
 describe('formatDuration', () => {
   it.each([
@@ -33,5 +33,26 @@ describe('formatMonth', () => {
 
   it('falls back on digits for a language the browser does not know', () => {
     expect(formatMonth('2020-05-04', 'not a locale')).toBe('2020-05')
+  })
+})
+
+describe('formatCompact', () => {
+  it('shortens large numbers the way of the language', () => {
+    expect(formatCompact(80882345, 'en')).toBe('80.9M')
+    expect(formatCompact(1234, 'en')).toBe('1.2K')
+    expect(formatCompact(999, 'en')).toBe('999')
+    expect(formatCompact(1234, 'fr')).toMatch(/^1,2\sk$/)
+  })
+
+  it('falls back on plain digits for a language the browser does not know', () => {
+    expect(formatCompact(1234, 'not a locale')).toBe('1234')
+  })
+})
+
+describe('formatPosition', () => {
+  it('rounds down: a sentence starting at 59.9s starts before the minute', () => {
+    expect(formatPosition(59.9)).toBe('0:59')
+    expect(formatPosition(60)).toBe('1:00')
+    expect(formatPosition(-1)).toBe('0:00')
   })
 })

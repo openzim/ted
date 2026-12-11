@@ -15,7 +15,24 @@
 		"backHome": "Back to all talks"
 	},
 	"talk": {
-		"notFound": "This talk could not be found"
+		"notFound": "This talk could not be found",
+		"views": "{count} views",
+		"language": "Read in",
+		"topics": "Topics",
+		"aboutSpeaker": "About the speaker | About the speakers",
+		"watchNext": "Watch next",
+		"transcript": {
+			"title": "Transcript",
+			"failed": "The transcript could not be loaded.",
+			"empty": "This transcript is empty.",
+			"playFrom": "Play from {time}"
+		}
+	},
+	"player": {
+		"subtitles": {
+			"label": "Subtitles",
+			"off": "Off"
+		}
 	},
 	"listing": {
 		"label": "Talks",
