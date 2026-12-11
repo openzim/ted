@@ -1,0 +1,13 @@
+{
+	"@metadata": {
+		"authors": []
+	},
+	"app": {
+		"name": "Name of the application, shown in the top bar. \"TED\" is a brand name and must not be translated.",
+		"loadFailure": "Message shown when the content of the ZIM could not be loaded at all."
+	},
+	"notFound": {
+		"title": "Title of the page shown when the requested page does not exist.",
+		"backHome": "Label of the link bringing back to the list of all talks."
+	}
+}
