@@ -1,13 +1,18 @@
+import axios from 'axios'
 import { createPinia, setActivePinia } from 'pinia'
+import { vi } from 'vitest'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
-import { useMainStore } from '@/stores/main'
+import { forgetPages, useMainStore, type Settings } from '@/stores/main'
 import type { Config, TalkPreview, TopicInfo } from '@/types/zim'
 
-/** What tests share: sample data, and an application around a component */
+/** What tests share: sample data, a ZIM to fetch it from, an application around a component */
+
+let nextRank = 0
 
 export function makeTalk(id: string, overrides: Partial<TalkPreview> = {}): TalkPreview {
   return {
     id,
+    rank: nextRank++,
     slug: `talk_${id}`,
     title: `Talk ${id}`,
     speaker: 'Jane Doe',
@@ -28,6 +33,7 @@ export function makeConfig(overrides: Partial<Config> = {}): Config {
     mode: 'topics',
     playlist: null,
     talksCount: 0,
+    pageSize: 120,
     languages: [
       { code: 'en', name: 'English', endonym: 'English', rtl: false, talksCount: 3 },
       { code: 'fr', name: 'French', endonym: 'Français', rtl: false, talksCount: 1 }
@@ -60,17 +66,110 @@ export function makeRouter(): Router {
 export function makeStore(
   data: {
     config?: Config
-    talks?: TalkPreview[] | null
     topics?: TopicInfo[] | null
-    titles?: Record<string, Record<string, string>>
+    settings?: Partial<Settings>
   } = {}
 ) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const store = useMainStore()
   store.config = data.config ?? makeConfig()
-  store.talks = data.talks === undefined ? [] : data.talks
   store.topics = data.topics === undefined ? [] : data.topics
-  store.titles = data.titles ?? {}
+  store.settings = { talkLanguage: 'all', subtitles: 'auto', ...data.settings }
   return { pinia, store }
+}
+
+/**
+ * A ZIM as the scraper writes it, for the given talks: lists in pages, titles in
+ * pages, topics. `axios.get` answers from it, and tells what was asked.
+ *
+ * talks: most recently published first; their rank is set accordingly
+ * titles: titles by talk ID, by language, where they differ from the default
+ */
+export function serveZim(
+  talks: TalkPreview[],
+  options: {
+    pageSize?: number
+    titles?: Record<string, Record<string, string>>
+    config?: Partial<Config>
+  } = {}
+) {
+  forgetPages()
+  const pageSize = options.pageSize ?? 120
+  talks.forEach((talk, rank) => (talk.rank = rank))
+  const files = new Map<string, unknown>()
+
+  function addList(path: string, list: TalkPreview[]) {
+    const nbPages = Math.max(1, Math.ceil(list.length / pageSize))
+    for (let page = 0; page < nbPages; page++) {
+      files.set(`./${path}/${page}.json`, {
+        talks: list.slice(page * pageSize, (page + 1) * pageSize)
+      })
+    }
+  }
+
+  addList('lists/all/newest', talks)
+  addList(
+    'lists/all/popular',
+    [...talks].sort((a, b) => (b.views ?? -1) - (a.views ?? -1))
+  )
+  const topicSlugs = Array.from(new Set(talks.flatMap((talk) => talk.topics)))
+  const topics: TopicInfo[] = topicSlugs.map((slug) => {
+    const ofTopic = talks.filter((talk) => talk.topics.includes(slug))
+    addList(`lists/topics/${slug}`, ofTopic)
+    return { slug, name: slug.replace(/\+/g, ' '), talksCount: ofTopic.length }
+  })
+  topics.sort((a, b) => b.talksCount - a.talksCount)
+  files.set('./topics.json', { topics })
+
+  const languages = Array.from(new Set(talks.flatMap((talk) => talk.languages)))
+  const nbPages = Math.max(1, Math.ceil(talks.length / pageSize))
+  for (const language of languages) {
+    for (let page = 0; page < nbPages; page++) {
+      const titles: Record<string, string> = {}
+      for (const talk of talks.slice(page * pageSize, (page + 1) * pageSize)) {
+        const title = options.titles?.[language]?.[talk.id]
+        if (title) titles[talk.id] = title
+      }
+      files.set(`./titles/${language}/${page}.json`, { language, titles })
+    }
+  }
+
+  const config = makeConfig({
+    talksCount: talks.length,
+    pageSize,
+    languages: languages.map((code) => ({
+      code,
+      name: code === 'fr' ? 'French' : code === 'en' ? 'English' : code,
+      endonym: code === 'fr' ? 'Français' : code === 'en' ? 'English' : code,
+      rtl: false,
+      talksCount: talks.filter((talk) => talk.languages.includes(code)).length
+    })),
+    ...options.config
+  })
+  files.set('./config.json', config)
+
+  const requests: string[] = []
+  const failing = new Set<string>()
+  vi.spyOn(axios, 'get').mockImplementation(async (url: string) => {
+    requests.push(url)
+    if (failing.has(url) || !files.has(url)) throw new Error(`404 ${url}`)
+    // each reader gets its own copy, as from the network
+    return { data: JSON.parse(JSON.stringify(files.get(url))) }
+  })
+
+  return {
+    config,
+    topics,
+    files,
+    /** what was fetched so far, in order */
+    requests,
+    /** paths which fail until removed from there */
+    failing,
+    /** what was fetched under a path, without the "./" and the ".json" */
+    fetched: (prefix: string) =>
+      requests
+        .filter((url) => url.startsWith(`./${prefix}`))
+        .map((url) => url.slice(2, -'.json'.length))
+  }
 }

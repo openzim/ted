@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import TopicsView from './TopicsView.vue'
 import TopicView from './TopicView.vue'
-import { makeRouter, makeStore, makeTalk } from '@/testing/fixtures'
+import { makeRouter, makeStore, makeTalk, serveZim } from '@/testing/fixtures'
 
 const topics = [
   { slug: 'science', name: 'science', talksCount: 9 },
@@ -12,14 +12,17 @@ const topics = [
 ]
 
 async function mountView(component: typeof TopicsView | typeof TopicView, props = {}) {
-  const { pinia } = makeStore({
-    topics,
-    talks: [makeTalk('1', { topics: ['global+issues'] }), makeTalk('2', { topics: ['ai'] })]
-  })
+  const zim = serveZim([
+    makeTalk('1', { topics: ['global+issues'] }),
+    makeTalk('2', { topics: ['ai'] })
+  ])
+  const { pinia } = makeStore({ config: zim.config, topics })
   const router = makeRouter()
   router.push('/')
   await router.isReady()
-  return mount(component, { props, global: { plugins: [pinia, router] } })
+  const wrapper = mount(component, { props, global: { plugins: [pinia, router] } })
+  await flushPromises()
+  return wrapper
 }
 
 describe('TopicsView', () => {

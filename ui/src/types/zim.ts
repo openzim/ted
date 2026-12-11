@@ -29,6 +29,8 @@ export interface Config {
   mode: 'topics' | 'playlist' | 'links'
   playlist: PlaylistInfo | null
   talksCount: number
+  /** number of talks per page of a list, see TalksPage */
+  pageSize: number
   /** languages of the talks, most used first */
   languages: LanguageInfo[]
   /** interface language forced when building the ZIM, null to follow the reader's */
@@ -52,6 +54,11 @@ export interface Topics {
 
 export interface TalkPreview {
   id: string
+  /**
+   * Position of the talk among all talks, most recently published first: tells
+   * which page of titles holds its title in a language, see TitlesPage
+   */
+  rank: number
   slug: string
   /** in the talk's default language */
   title: string
@@ -68,17 +75,34 @@ export interface TalkPreview {
   topics: string[]
 }
 
-/** talks.json: most recently published first */
-export interface Talks {
+/**
+ * <list>/<page>.json: a page of a list of talks.
+ *
+ * Lists are cut in pages of `Config.pageSize` talks, numbered from 0, so that
+ * all talks never have to be loaded at once:
+ * - lists/all/newest: all talks, most recently published first
+ * - lists/all/popular: all talks, most viewed first
+ * - lists/topics/<slug>: talks of a topic, most recently published first
+ *
+ * The number of pages of a list follows from its number of talks
+ * (`Config.talksCount`, `TopicInfo.talksCount`); a list without talk has one
+ * empty page.
+ */
+export interface TalksPage {
   talks: TalkPreview[]
 }
 
-/** titles/<language>.json */
-export interface Titles {
+/**
+ * titles/<language>/<page>.json: titles of talks in one language.
+ *
+ * Page N holds the titles of the talks of page N of lists/all/newest, that is
+ * of the talks whose rank is in [N * pageSize, (N + 1) * pageSize).
+ */
+export interface TitlesPage {
   language: string
   /**
-   * By talk ID, for the talks whose title in this language is not the one of
-   * talks.json: a talk which is not listed has its default title
+   * By talk ID, for the talks whose title in this language is not their default
+   * title: a talk which is not listed has its default title
    */
   titles: Record<string, string>
 }
@@ -125,8 +149,11 @@ export interface TalkDetail {
   translations: Record<string, TalkTranslation>
   topics: TopicRef[]
   subtitles: SubtitleInfo[]
-  /** slugs of related talks which are in the ZIM */
-  related: string[]
+  /**
+   * What to watch next: talks of the ZIM which TED relates to this one, then
+   * talks sharing its topics
+   */
+  suggested: TalkPreview[]
   videoPath: string
   thumbnailPath: string | null
 }

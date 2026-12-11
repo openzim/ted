@@ -6,16 +6,16 @@
  * Ported from openzim/youtube (zimui/src/components/video/VideoPlayer.vue),
  * GPL-3.0 like this project.
  *
- * Subtitles are chosen in the menu below the video. The skin has its own choice
- * (the captions button and the settings menu of the control bar), which keeps
- * working and is the one available in fullscreen, but its entries are 32 pixels
- * high, in a list showing three of them at a time on a phone, and it lives in
- * the shadow DOM of the skin where a page cannot style it: too small for a
- * finger among 30 to 60 languages (#236).
+ * Subtitles shown at first are told by the page (`defaultSubtitle`), which
+ * takes them from the preferences of the reader: these are set in the settings
+ * of the application, in lists fit for fingers. The skin has its own choice
+ * (the captions button and the settings menu of the control bar), good for a
+ * change on the spot, but its entries are 32 pixels high, in a list showing
+ * three of them at a time on a phone, and it lives in the shadow DOM of the
+ * skin where a page cannot style it: too small to be the only way among 30 to
+ * 60 languages (#236).
  */
 import { computed, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { mdiSubtitlesOutline } from '@mdi/js'
 import '@videojs/html/video/player'
 import '@videojs/html/video/skin'
 import type { SubtitleInfo } from '@/types/zim'
@@ -46,8 +46,6 @@ const emit = defineEmits<{
   'subtitle-change': [code: string | null]
 }>()
 
-const { t } = useI18n()
-
 /** What both a `<video>` and the ogv.js element give about their text tracks */
 type MediaElement = HTMLElement & { textTracks?: TextTrackList }
 
@@ -77,11 +75,6 @@ watch(
   { immediate: true }
 )
 
-const choices = computed(() => [
-  { title: t('player.subtitles.off'), value: OFF },
-  ...props.subtitles.map((subtitle) => ({ title: subtitle.name, value: subtitle.code }))
-])
-
 function isSubtitles(track: TextTrack): boolean {
   return track.kind === 'subtitles' || track.kind === 'captions'
 }
@@ -100,7 +93,14 @@ function show(code: string) {
 
 /** Follow what was chosen with the controls of the player */
 function onTracksChange() {
-  const code = subtitleTracks().find((track) => track.mode === 'showing')?.language ?? OFF
+  const showing = subtitleTracks().filter((track) => track.mode === 'showing')
+  // browsers may turn on subtitles of their own language next to those asked
+  // for (Chromium does, once tracks are loaded): the controls never show two
+  if (showing.length > 1 && showing.some((track) => track.language === selected.value)) {
+    show(selected.value)
+    return
+  }
+  const code = showing[0]?.language ?? OFF
   if (code === selected.value) return
   selected.value = code
   emit('subtitle-change', code === OFF ? null : code)
@@ -190,19 +190,6 @@ defineExpose({
         </ogvjs-video>
       </video-skin>
     </video-player>
-
-    <v-select
-      v-if="subtitles.length"
-      class="talk-player__subtitles"
-      :model-value="selected"
-      :items="choices"
-      :label="t('player.subtitles.label')"
-      :prepend-inner-icon="mdiSubtitlesOutline"
-      variant="outlined"
-      bg-color="surface"
-      hide-details
-      @update:model-value="choose"
-    />
   </div>
 </template>
 
@@ -241,16 +228,5 @@ defineExpose({
 .talk-player__media::-webkit-media-text-track-container {
   /* the height of the controls, which does not follow the size of the video */
   transform: translateY(-3.75rem);
-}
-
-.talk-player__subtitles {
-  max-width: 360px;
-  margin-top: 12px;
-}
-
-@media (max-width: 600px) {
-  .talk-player__subtitles {
-    max-width: none;
-  }
 }
 </style>

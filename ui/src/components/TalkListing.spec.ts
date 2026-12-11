@@ -1,126 +1,250 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import TalkListing from './TalkListing.vue'
-import { makeRouter, makeStore, makeTalk } from '@/testing/fixtures'
+import { makeRouter, makeStore, makeTalk, serveZim } from '@/testing/fixtures'
+import type { Settings } from '@/stores/main'
+import type { TalkPreview } from '@/types/zim'
 
-const talks = [
-  makeTalk('3', { title: 'Zebras', publishedAt: '2022-01-01', views: 10, duration: 300 }),
-  makeTalk('2', {
-    title: 'Schools of the future',
-    speaker: 'Amélie Dupont',
-    publishedAt: '2021-01-01',
-    views: 500,
-    languages: ['en', 'fr'],
-    topics: ['education'],
-    duration: 900
-  }),
-  makeTalk('1', { title: 'Apples', publishedAt: '2020-01-01', topics: ['education'] })
-]
+type Zim = ReturnType<typeof serveZim>
 
-async function mountListing(address = '/', props: { topic?: string } = {}) {
-  const { pinia, store } = makeStore({ talks, titles: { fr: { '2': 'Écoles du futur' } } })
+/** Talks numbered from the most recent (0) to the oldest */
+function makeTalks(count: number, overrides: (index: number) => Partial<TalkPreview> = () => ({})) {
+  return Array.from({ length: count }, (_, index) =>
+    makeTalk(String(index), {
+      title: `Talk ${index}`,
+      publishedAt: `20${String(99 - index).padStart(2, '0')}-01-01`,
+      views: index,
+      ...overrides(index)
+    })
+  )
+}
+
+async function mountListing(
+  zim: Zim,
+  options: { address?: string; topic?: string; settings?: Partial<Settings> } = {}
+) {
+  const { pinia, store } = makeStore({
+    config: zim.config,
+    topics: zim.topics,
+    settings: options.settings
+  })
   const router = makeRouter()
-  router.push(address)
+  router.push(options.address ?? '/')
   await router.isReady()
-  const wrapper = mount(TalkListing, { props, global: { plugins: [pinia, router] } })
+  const wrapper = mount(TalkListing, {
+    props: options.topic ? { topic: options.topic } : {},
+    global: { plugins: [pinia, router] }
+  })
   await flushPromises()
   return { wrapper, router, store }
 }
 
-function titles(wrapper: Awaited<ReturnType<typeof mountListing>>['wrapper']): string[] {
+type Wrapper = Awaited<ReturnType<typeof mountListing>>['wrapper']
+
+function titles(wrapper: Wrapper): string[] {
   return wrapper.findAll('.talk-card__title').map((title) => title.text())
+}
+
+function count(wrapper: Wrapper): string {
+  return wrapper.find('.talk-listing__count').text()
+}
+
+async function showMore(wrapper: Wrapper) {
+  await wrapper.find('.talk-grid__more button').trigger('click')
+  await flushPromises()
 }
 
 describe('TalkListing', () => {
   beforeEach(() => {
     vi.useRealTimers()
+    vi.restoreAllMocks()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    // each test is a fresh visit
+    window.history.replaceState(null, '')
   })
 
-  it('lists all talks, most recent first, and counts them', async () => {
-    const { wrapper } = await mountListing()
-    expect(titles(wrapper)).toEqual(['Zebras', 'Schools of the future', 'Apples'])
-    expect(wrapper.find('.talk-listing__count').text()).toBe('3 talks')
+  it('shows a first batch of talks from the first page only', async () => {
+    const zim = serveZim(makeTalks(300), { pageSize: 100 })
+    const { wrapper } = await mountListing(zim)
+    expect(titles(wrapper)).toHaveLength(24)
+    expect(titles(wrapper)[0]).toBe('Talk 0')
+    // the number of talks is known without reading them
+    expect(count(wrapper)).toBe('300 talks')
+    expect(zim.fetched('lists/')).toEqual(['lists/all/newest/0'])
+    // talks are listed in all languages: no titles to fetch
+    expect(zim.fetched('titles/')).toEqual([])
   })
 
-  it('follows what the address asks for', async () => {
-    const { wrapper } = await mountListing('/?q=dupont')
-    expect(titles(wrapper)).toEqual(['Schools of the future'])
-    expect(wrapper.find('.talk-listing__count').text()).toBe('1 talk')
+  it('reads further pages as the reader goes on', async () => {
+    const zim = serveZim(makeTalks(70), { pageSize: 30 })
+    const { wrapper } = await mountListing(zim)
+    expect(titles(wrapper)).toHaveLength(24)
+    expect(zim.fetched('lists/')).toEqual(['lists/all/newest/0'])
+    // the next batch needs the next page
+    await showMore(wrapper)
+    expect(titles(wrapper)).toHaveLength(48)
+    expect(zim.fetched('lists/')).toEqual(['lists/all/newest/0', 'lists/all/newest/1'])
+    await showMore(wrapper)
+    expect(titles(wrapper)).toHaveLength(70)
+    expect(titles(wrapper)[69]).toBe('Talk 69')
+    // nothing more to show
+    expect(wrapper.find('.talk-grid__more').exists()).toBe(false)
+  })
+
+  it('lists oldest talks first by reading the list from its end, undated talks last', async () => {
+    const talks = makeTalks(7, (index) => (index >= 5 ? { publishedAt: '' } : {}))
+    const zim = serveZim(talks, { pageSize: 3 })
+    const { wrapper } = await mountListing(zim, { address: '/?sort=oldest' })
+    expect(titles(wrapper)).toEqual([
+      'Talk 4',
+      'Talk 3',
+      'Talk 2',
+      'Talk 1',
+      'Talk 0',
+      'Talk 5',
+      'Talk 6'
+    ])
+    expect(zim.fetched('lists/')[0]).toBe('lists/all/newest/2')
+  })
+
+  it('lists most viewed talks first from the list made for it', async () => {
+    const zim = serveZim(makeTalks(50), { pageSize: 30 })
+    const { wrapper } = await mountListing(zim, { address: '/?sort=popular' })
+    expect(titles(wrapper).slice(0, 3)).toEqual(['Talk 49', 'Talk 48', 'Talk 47'])
+    expect(zim.fetched('lists/')).toEqual(['lists/all/popular/0'])
+  })
+
+  it('searches by reading pages until it has enough, and no further', async () => {
+    const talks = makeTalks(90, (index) => (index % 10 === 0 ? { speaker: 'Amélie Dupont' } : {}))
+    const zim = serveZim(talks, { pageSize: 30 })
+    const { wrapper } = await mountListing(zim, { address: '/?q=dupont' })
+    // 9 talks match, less than a batch: every page was read to find them
+    expect(titles(wrapper)).toEqual([0, 10, 20, 30, 40, 50, 60, 70, 80].map((n) => `Talk ${n}`))
+    expect(zim.fetched('lists/')).toHaveLength(3)
+    expect(count(wrapper)).toBe('9 talks')
     expect(wrapper.find<HTMLInputElement>('input[type="search"]').element.value).toBe('dupont')
   })
 
-  it('sorts as the address asks for', async () => {
-    const { wrapper } = await mountListing('/?sort=title')
-    expect(titles(wrapper)).toEqual(['Apples', 'Schools of the future', 'Zebras'])
+  it('does not tell how many talks match before having read them all', async () => {
+    const zim = serveZim(makeTalks(90), { pageSize: 30 })
+    const { wrapper } = await mountListing(zim, { address: '/?q=talk' })
+    // a batch was found on the first page
+    expect(titles(wrapper)).toHaveLength(24)
+    expect(zim.fetched('lists/')).toEqual(['lists/all/newest/0'])
+    expect(count(wrapper)).toBe('')
+    await showMore(wrapper)
+    expect(count(wrapper)).toBe('')
+    // the last page is read: the number is known, though not all talks are shown
+    await showMore(wrapper)
+    expect(titles(wrapper)).toHaveLength(72)
+    expect(count(wrapper)).toBe('90 talks')
   })
 
   it('filters on duration', async () => {
-    const { wrapper } = await mountListing('/?duration=0-6')
-    expect(titles(wrapper)).toEqual(['Zebras'])
-  })
-
-  it('shows talks of a language with their title in that language', async () => {
-    const { wrapper } = await mountListing('/?lang=fr')
-    expect(titles(wrapper)).toEqual(['Écoles du futur'])
+    const zim = serveZim(makeTalks(6, (index) => ({ duration: index === 4 ? 300 : 900 })))
+    const { wrapper } = await mountListing(zim, { address: '/?duration=0-6' })
+    expect(titles(wrapper)).toEqual(['Talk 4'])
+    expect(count(wrapper)).toBe('1 talk')
   })
 
   it('ignores values of the address it does not know', async () => {
-    const { wrapper } = await mountListing('/?lang=xx&sort=random&duration=forever')
-    // all talks, in the default order
-    expect(titles(wrapper)).toEqual(['Zebras', 'Schools of the future', 'Apples'])
+    const zim = serveZim(makeTalks(3))
+    const { wrapper } = await mountListing(zim, { address: '/?sort=title&duration=forever' })
+    expect(titles(wrapper)).toEqual(['Talk 0', 'Talk 1', 'Talk 2'])
   })
 
-  it('offers languages under their own name, none being chosen at first', async () => {
-    const { wrapper, router } = await mountListing()
-    const language = wrapper.findComponent({ name: 'VAutocomplete' })
-    // no item stands for "all languages": the field is empty, hence easy to type in
-    expect(language.props('modelValue')).toBeNull()
-    expect(language.props('placeholder')).toBe('All languages')
-    const items = language.props('items') as { value: string; title: string }[]
-    expect(items.map((item) => item.value)).toEqual(['en', 'fr'])
-    expect(items[1].title).toContain('Français')
-    expect(items[1].title).toContain('(1)')
+  it('lists the talks of the language of the reader, titled in it', async () => {
+    const talks = makeTalks(4, (index) => (index % 2 ? { languages: ['en', 'fr'] } : {}))
+    const zim = serveZim(talks, { titles: { fr: { '1': 'Exposé un' } } })
+    const { wrapper } = await mountListing(zim, { settings: { talkLanguage: 'fr' } })
+    // talk 3 is available in French under the same title
+    expect(titles(wrapper)).toEqual(['Exposé un', 'Talk 3'])
+    expect(wrapper.find('h2').attributes('lang')).toBe('fr')
+    // languages know how many talks they have
+    expect(count(wrapper)).toBe('2 talks')
+    expect(zim.fetched('titles/')).toEqual(['titles/fr/0'])
+    // the reader is told, and can change it
+    const reminder = wrapper.find('.talk-listing__language')
+    expect(reminder.text()).toBe('Talks available in Français')
+    await reminder.trigger('click')
+    expect(wrapper.emitted('settings')).toHaveLength(1)
+  })
 
-    language.vm.$emit('update:modelValue', 'fr')
+  it('searches titles in the language of the reader', async () => {
+    const talks = makeTalks(3, () => ({ languages: ['en', 'fr'] }))
+    const zim = serveZim(talks, { titles: { fr: { '1': 'Écoles du futur' } } })
+    const { wrapper } = await mountListing(zim, {
+      address: '/?q=ecoles',
+      settings: { talkLanguage: 'fr' }
+    })
+    expect(titles(wrapper)).toEqual(['Écoles du futur'])
+  })
+
+  it('follows a change of language of the reader', async () => {
+    const talks = makeTalks(3, (index) => (index === 1 ? { languages: ['en', 'fr'] } : {}))
+    const zim = serveZim(talks, { titles: { fr: { '1': 'Exposé un' } } })
+    const { wrapper, store } = await mountListing(zim)
+    expect(titles(wrapper)).toHaveLength(3)
+    expect(wrapper.find('.talk-listing__language').exists()).toBe(false)
+    store.saveSettings({ talkLanguage: 'fr' })
     await flushPromises()
-    expect(router.currentRoute.value.query).toEqual({ lang: 'fr' })
-    // cleared: all languages again
-    language.vm.$emit('update:modelValue', null)
-    await flushPromises()
-    expect(router.currentRoute.value.query).toEqual({})
+    expect(titles(wrapper)).toEqual(['Exposé un'])
   })
 
-  it('writes large numbers of talks the way of the language', async () => {
-    const many = Array.from({ length: 1234 }, (_, index) => makeTalk(String(index)))
-    const { pinia } = makeStore({ talks: many })
-    const router = makeRouter()
-    router.push('/')
-    await router.isReady()
-    const wrapper = mount(TalkListing, { global: { plugins: [pinia, router] } })
-    expect(wrapper.find('.talk-listing__count').text()).toBe('1,234 talks')
+  it('lists the talks of a topic from its own pages', async () => {
+    const talks = makeTalks(80, (index) => ({ topics: index % 2 ? ['education'] : ['art'] }))
+    const zim = serveZim(talks, { pageSize: 30 })
+    const { wrapper } = await mountListing(zim, { topic: 'education' })
+    expect(titles(wrapper).slice(0, 2)).toEqual(['Talk 1', 'Talk 3'])
+    expect(count(wrapper)).toBe('40 talks')
+    expect(zim.fetched('lists/')).toEqual(['lists/topics/education/0'])
   })
 
-  it('is restricted to a topic when given one', async () => {
-    const { wrapper } = await mountListing('/', { topic: 'education' })
-    expect(titles(wrapper)).toEqual(['Schools of the future', 'Apples'])
+  it('knows the number of talks of a topic in a language all talks are in', async () => {
+    const talks = makeTalks(400, (index) => ({
+      topics: index % 2 ? ['education'] : ['art'],
+      languages: index % 4 ? ['en'] : ['en', 'fr']
+    }))
+    const zim = serveZim(talks, { pageSize: 30 })
+    const english = await mountListing(zim, {
+      topic: 'education',
+      settings: { talkLanguage: 'en' }
+    })
+    expect(count(english.wrapper)).toBe('200 talks')
+    // not all talks are in French: it takes reading the topic to count them
+    const french = await mountListing(zim, { topic: 'art', settings: { talkLanguage: 'fr' } })
+    expect(count(french.wrapper)).toBe('')
+  })
+
+  it('sorts a topic by views by reading all of it', async () => {
+    const talks = makeTalks(80, (index) => ({ topics: index % 2 ? ['education'] : ['art'] }))
+    const zim = serveZim(talks, { pageSize: 30 })
+    const { wrapper } = await mountListing(zim, { topic: 'education', address: '/?sort=popular' })
+    expect(titles(wrapper).slice(0, 3)).toEqual(['Talk 79', 'Talk 77', 'Talk 75'])
+    expect(zim.fetched('lists/').sort()).toEqual([
+      'lists/topics/education/0',
+      'lists/topics/education/1'
+    ])
   })
 
   it('says so when nothing matches, and offers to start again', async () => {
-    const { wrapper, router } = await mountListing('/?q=nothing+like+this&sort=title')
+    const zim = serveZim(makeTalks(3))
+    const { wrapper, router } = await mountListing(zim, { address: '/?q=nothing&sort=oldest' })
     expect(wrapper.findAll('.talk-card')).toHaveLength(0)
     expect(wrapper.text()).toContain('No talk matches your search.')
+    expect(count(wrapper)).toBe('No talk')
     await wrapper.find('.talk-listing__empty button').trigger('click')
     await flushPromises()
     // filters are gone, the order is kept
-    expect(router.currentRoute.value.query).toEqual({ sort: 'title' })
+    expect(router.currentRoute.value.query).toEqual({ sort: 'oldest' })
     expect(titles(wrapper)).toHaveLength(3)
   })
 
   it('writes what the reader searches in the address, once typing pauses', async () => {
     vi.useFakeTimers()
-    const { wrapper, router } = await mountListing()
-    const input = wrapper.find('input[type="search"]')
-    await input.setValue('zeb')
+    const zim = serveZim(makeTalks(3, (index) => (index === 2 ? { title: 'Zebras' } : {})))
+    const { wrapper, router } = await mountListing(zim)
+    await wrapper.find('input[type="search"]').setValue('zeb')
     expect(router.currentRoute.value.query).toEqual({})
     vi.advanceTimersByTime(300)
     await flushPromises()
@@ -128,13 +252,63 @@ describe('TalkListing', () => {
     expect(titles(wrapper)).toEqual(['Zebras'])
   })
 
-  it('waits for talks', async () => {
-    const { pinia } = makeStore({ talks: null })
+  it('forgets a search the reader moved on from, whatever comes back late', async () => {
+    const zim = serveZim(
+      makeTalks(40, (index) => (index === 39 ? { title: 'Zebras' } : {})),
+      {
+        pageSize: 10
+      }
+    )
+    const { wrapper, router } = await mountListing(zim, { address: '/?q=zebras' })
+    router.replace({ query: { q: 'talk 1' } })
+    await flushPromises()
+    expect(titles(wrapper)[0]).toBe('Talk 1')
+    expect(titles(wrapper)).not.toContain('Zebras')
+  })
+
+  it('is as long as it was when the reader comes back to it', async () => {
+    const zim = serveZim(makeTalks(100), { pageSize: 30 })
+    const first = await mountListing(zim)
+    await showMore(first.wrapper)
+    expect(window.history.state.shownTalks).toBe(48)
+    first.wrapper.unmount()
+    // the entry of the history is the one of the list: back, or a reload
+    const again = await mountListing(zim)
+    expect(titles(again.wrapper)).toHaveLength(48)
+    again.wrapper.unmount()
+    // a link to the list makes a new entry in the history: from the top
+    window.history.pushState(null, '')
+    const fresh = await mountListing(zim)
+    expect(titles(fresh.wrapper)).toHaveLength(24)
+  })
+
+  it('says so when talks cannot be fetched, and tries again when asked', async () => {
+    const zim = serveZim(makeTalks(3))
+    zim.failing.add('./lists/all/newest/0.json')
+    const { wrapper } = await mountListing(zim)
+    expect(wrapper.text()).toContain('This content could not be loaded.')
+    expect(wrapper.findAll('.talk-card')).toHaveLength(0)
+    zim.failing.clear()
+    await wrapper.find('.talk-listing__failure button').trigger('click')
+    await flushPromises()
+    expect(titles(wrapper)).toHaveLength(3)
+    expect(wrapper.find('.talk-listing__failure').exists()).toBe(false)
+  })
+
+  it('waits for topics before listing those of one', async () => {
+    const zim = serveZim(makeTalks(3, () => ({ topics: ['art'] })))
+    const { pinia, store } = makeStore({ config: zim.config, topics: null })
     const router = makeRouter()
     router.push('/')
     await router.isReady()
-    const wrapper = mount(TalkListing, { global: { plugins: [pinia, router] } })
-    expect(wrapper.attributes('aria-busy')).toBe('true')
-    expect(wrapper.find('.talk-listing__count').exists()).toBe(false)
+    const wrapper = mount(TalkListing, {
+      props: { topic: 'art' },
+      global: { plugins: [pinia, router] }
+    })
+    await flushPromises()
+    expect(zim.fetched('lists/')).toEqual([])
+    store.topics = zim.topics
+    await flushPromises()
+    expect(wrapper.findAll('.talk-card')).toHaveLength(3)
   })
 })

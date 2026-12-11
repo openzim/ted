@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import axios from 'axios'
 import TalkView from './TalkView.vue'
-import { makeConfig, makeRouter, makeStore, makeTalk } from '@/testing/fixtures'
+import { makeRouter, makeStore, makeTalk, serveZim } from '@/testing/fixtures'
+import type { Settings } from '@/stores/main'
 import { installFakeTextTracks } from '@/testing/textTracks'
 import type { TalkDetail, TalkPreview } from '@/types/zim'
 
@@ -42,29 +42,37 @@ const talk: TalkDetail = {
     { code: 'fr', name: 'Français', rtl: false, path: 'videos/42/subs/fr.vtt' },
     { code: 'ar', name: 'العربية', rtl: true, path: 'videos/42/subs/ar.vtt' }
   ],
-  related: ['picked_by_ted'],
+  suggested: [],
   videoPath: 'videos/42/video.webm',
   thumbnailPath: 'videos/42/thumbnail.webp'
 }
 
-const talks: TalkPreview[] = [
-  makeTalk('42', { slug: 'jane_doe_a_talk', topics: ['science', 'global+issues'] }),
-  makeTalk('1', { slug: 'same_topic', title: 'Same topic', topics: ['science'] }),
+// what the ZIM suggests after the talk: TED's pick, then a talk on the same topic
+const suggested: TalkPreview[] = [
   makeTalk('2', { slug: 'picked_by_ted', title: 'Picked by TED', topics: ['cooking'] }),
-  makeTalk('3', { slug: 'unrelated', title: 'Unrelated', topics: ['cooking'] })
+  makeTalk('1', {
+    slug: 'same_topic',
+    title: 'Same topic',
+    topics: ['science'],
+    languages: ['en', 'fr']
+  })
 ]
+talk.suggested = suggested
 
 async function mountView(
   fetchTalk: (slug: string) => Promise<TalkDetail> = async () => talk,
-  { talkLanguage = null as string | null } = {}
+  settings: Partial<Settings> = {}
 ) {
-  const { pinia, store } = makeStore({
-    config: makeConfig({ title: 'TED tests' }),
-    talks,
-    titles: { en: {}, fr: { '1': 'Même sujet' } }
+  const zim = serveZim(suggested, {
+    titles: { fr: { '1': 'Même sujet' } },
+    config: { title: 'TED tests' }
   })
+  zim.files.set(
+    './videos/42/subs/fr.vtt',
+    'WEBVTT\n\n00:00:04.000 --> 00:00:06.000\nBonjour à tous.\n\n00:01:10.000 --> 00:01:12.000\nMerci.\n'
+  )
+  const { pinia, store } = makeStore({ config: zim.config, topics: zim.topics, settings })
   store.fetchTalk = fetchTalk
-  store.talkLanguage = talkLanguage
   const router = makeRouter()
   router.push('/talks/jane_doe_a_talk')
   await router.isReady()
@@ -74,7 +82,7 @@ async function mountView(
     attachTo: document.body
   })
   await flushPromises()
-  return { wrapper, store }
+  return { wrapper, store, zim }
 }
 
 describe('TalkView', () => {
@@ -119,7 +127,7 @@ describe('TalkView', () => {
     expect(pills[1].attributes('href')).toBe('/topics/global+issues')
   })
 
-  it("suggests what to watch next: TED's picks, then talks on the same topics", async () => {
+  it('suggests what the ZIM says to watch next', async () => {
     const { wrapper } = await mountView()
     const titles = wrapper.findAll('.suggestion__title').map((title) => title.text())
     expect(titles).toEqual(['Picked by TED', 'Same topic'])
@@ -140,66 +148,62 @@ describe('TalkView', () => {
     expect(wrapper.find('.talk__description').attributes('lang')).toBe('en')
   })
 
-  it('is read in the language of the interface when the talk has it', async () => {
-    const { wrapper } = await mountView()
-    wrapper.vm.$i18n.locale = 'fr'
-    try {
-      await flushPromises()
-      expect(wrapper.find('h1').text()).toBe('Un exposé')
-      expect(wrapper.find('h1').attributes('lang')).toBe('fr')
-      // suggestions follow, as far as they are translated
-      const titles = wrapper.findAll('.suggestion__title').map((title) => title.text())
-      expect(titles).toEqual(['Picked by TED', 'Même sujet'])
-    } finally {
-      // the interface is shared by all tests
-      wrapper.vm.$i18n.locale = 'en'
-    }
-  })
-
-  it('is read in the language chosen for a previous talk, if it has it', async () => {
-    const french = await mountView(undefined, { talkLanguage: 'fr' })
-    expect(french.wrapper.find('h1').text()).toBe('Un exposé')
-    french.wrapper.unmount()
-    const german = await mountView(undefined, { talkLanguage: 'de' })
-    expect(german.wrapper.find('h1').text()).toBe('A talk')
-  })
-
-  it('remembers the language the reader chooses', async () => {
-    const { wrapper, store } = await mountView()
-    const select = wrapper.findComponent({ name: 'VAutocomplete' })
-    expect(select.props('items')).toEqual([
-      { value: 'en', title: 'English' },
-      { value: 'fr', title: 'Français' }
-    ])
-    select.vm.$emit('update:modelValue', 'fr')
-    await flushPromises()
-    expect(store.talkLanguage).toBe('fr')
+  it('is read in the language the reader lists talks in, suggestions too', async () => {
+    const { wrapper, zim } = await mountView(undefined, { talkLanguage: 'fr' })
     expect(wrapper.find('h1').text()).toBe('Un exposé')
+    expect(wrapper.find('h1').attributes('lang')).toBe('fr')
+    // suggestions follow, as far as they are translated
+    const titles = wrapper.findAll('.suggestion__title')
+    expect(titles.map((title) => title.text())).toEqual(['Picked by TED', 'Même sujet'])
+    expect(titles.map((title) => title.attributes('lang'))).toEqual([undefined, 'fr'])
+    // only the titles of the talks suggested were fetched
+    expect(zim.fetched('titles/')).toEqual(['titles/fr/0'])
   })
 
-  it('shows subtitles from the start to who reads in another language than spoken', async () => {
-    const english = await mountView()
-    const player = () => english.wrapper.findComponent({ name: 'TalkPlayer' })
-    expect(player().props('defaultSubtitle')).toBeUndefined()
-    english.wrapper.unmount()
-    const french = await mountView(undefined, { talkLanguage: 'fr' })
-    expect(french.wrapper.findComponent({ name: 'TalkPlayer' }).props('defaultSubtitle')).toBe('fr')
+  it('is read in its default language when it is not available in the one of the reader', async () => {
+    const { wrapper } = await mountView(undefined, { talkLanguage: 'de' })
+    expect(wrapper.find('h1').text()).toBe('A talk')
+  })
+
+  it('follows the reader changing language in the settings', async () => {
+    const { wrapper, store } = await mountView()
+    expect(wrapper.find('h1').text()).toBe('A talk')
+    store.saveSettings({ talkLanguage: 'fr' })
+    await flushPromises()
+    expect(wrapper.find('h1').text()).toBe('Un exposé')
+    expect(wrapper.findComponent({ name: 'TalkPlayer' }).props('defaultSubtitle')).toBe('fr')
+  })
+
+  it('has no menu of its own: languages and subtitles are settings', async () => {
+    const { wrapper } = await mountView()
+    expect(wrapper.find('.v-autocomplete').exists()).toBe(false)
+    expect(wrapper.find('.v-select').exists()).toBe(false)
+  })
+
+  it('shows subtitles as the reader prefers', async () => {
+    const player = (mounted: Awaited<ReturnType<typeof mountView>>) =>
+      mounted.wrapper.findComponent({ name: 'TalkPlayer' }).props('defaultSubtitle')
+    // automatic: none for who reads the language spoken
+    expect(player(await mountView())).toBeUndefined()
+    // automatic: those of the language read otherwise
+    expect(player(await mountView(undefined, { talkLanguage: 'fr' }))).toBe('fr')
+    expect(player(await mountView(undefined, { talkLanguage: 'fr', subtitles: 'off' }))).toBe(
+      undefined
+    )
+    expect(player(await mountView(undefined, { subtitles: 'ar' }))).toBe('ar')
   })
 
   it('offers the transcript in the language read, and plays from where asked', async () => {
-    vi.spyOn(axios, 'get').mockResolvedValue({
-      data: 'WEBVTT\n\n00:00:04.000 --> 00:00:06.000\nBonjour à tous.\n\n00:01:10.000 --> 00:01:12.000\nMerci.\n'
-    })
-    const { wrapper } = await mountView(undefined, { talkLanguage: 'fr' })
+    const { wrapper, zim } = await mountView(undefined, { talkLanguage: 'fr' })
     const transcript = wrapper.find('details')
     expect(transcript.text()).toContain('Transcript')
     expect(transcript.text()).toContain('Français')
     // nothing is fetched until the reader opens it
-    expect(axios.get).not.toHaveBeenCalled()
+    expect(zim.fetched('videos/')).toEqual([])
     ;(transcript.element as HTMLDetailsElement).open = true
     await transcript.trigger('toggle')
     await flushPromises()
-    expect(axios.get).toHaveBeenCalledWith('./videos/42/subs/fr.vtt', { responseType: 'text' })
+    expect(zim.requests).toContain('./videos/42/subs/fr.vtt')
     expect(transcript.text()).toContain('Bonjour à tous.')
 
     const video = wrapper.find('video').element as HTMLVideoElement
@@ -218,7 +222,7 @@ describe('TalkView', () => {
       thumbnailPath: null,
       subtitles: [],
       topics: [],
-      related: [],
+      suggested: [],
       event: '',
       publishedAt: '',
       views: null,
@@ -231,8 +235,6 @@ describe('TalkView', () => {
     expect(wrapper.find('.talk__speaker-photo').exists()).toBe(false)
     expect(wrapper.find('.talk__speaker-bio').exists()).toBe(false)
     expect(wrapper.findAll('.talk__meta li').map((item) => item.text())).toEqual(['Jane Doe'])
-    // a single language: nothing to choose from
-    expect(wrapper.findComponent({ name: 'VAutocomplete' }).exists()).toBe(false)
     expect(wrapper.find('details').exists()).toBe(false)
     expect(wrapper.findAll('.topic-pill')).toHaveLength(0)
     expect(wrapper.find('.talk__aside').exists()).toBe(false)

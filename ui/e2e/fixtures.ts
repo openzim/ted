@@ -78,9 +78,44 @@ export interface ListedTalk {
 
 /** The talks of the ZIM under test, most recent first, read from its own files */
 export async function listedTalks(page: Page): Promise<ListedTalk[]> {
-  return page.evaluate(async () => (await (await fetch('./talks.json')).json()).talks)
+  return page.evaluate(async () => {
+    const read = async (path: string) => (await fetch(path)).json()
+    const { talksCount, pageSize } = await read('./config.json')
+    const talks = []
+    for (let index = 0; index * pageSize < talksCount; index++) {
+      talks.push(...(await read(`./lists/all/newest/${index}.json`)).talks)
+    }
+    return talks
+  })
+}
+
+/**
+ * The talks listed to who has not chosen a language: those available in the
+ * language of the browser, which is English in these tests
+ */
+export async function talksInEnglish(page: Page): Promise<ListedTalk[]> {
+  return (await listedTalks(page)).filter((talk) => talk.languages.includes('en'))
 }
 
 export async function cardTitles(page: Page): Promise<string[]> {
   return page.locator('.talk-card__title').allTextContents()
+}
+
+/** Opens the settings, and gives the field of a setting by its name */
+export async function openSettings(page: Page) {
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+}
+
+export async function closeSettings(page: Page) {
+  await page.getByRole('button', { name: 'Close' }).click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+}
+
+/** Chooses an entry of a list of the settings, typing its first letters to find it */
+export async function chooseSetting(page: Page, setting: string, typed: string, entry: string) {
+  const field = page.getByRole('combobox', { name: setting })
+  await field.click()
+  await field.pressSequentially(typed)
+  await page.getByRole('option', { name: entry }).click()
 }

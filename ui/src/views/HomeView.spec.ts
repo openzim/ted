@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import HomeView from './HomeView.vue'
-import { makeConfig, makeRouter, makeStore, makeTalk } from '@/testing/fixtures'
+import { makeConfig, makeRouter, makeStore, makeTalk, serveZim } from '@/testing/fixtures'
 import type { Config, TopicInfo } from '@/types/zim'
 
 function makeTopics(count: number): TopicInfo[] {
@@ -13,11 +13,14 @@ function makeTopics(count: number): TopicInfo[] {
 }
 
 async function mountHome(config: Config, topics: TopicInfo[]) {
-  const { pinia } = makeStore({ config, topics, talks: [makeTalk('1'), makeTalk('2')] })
+  const zim = serveZim([makeTalk('1'), makeTalk('2')])
+  const { pinia } = makeStore({ config: { ...zim.config, ...config, talksCount: 2 }, topics })
   const router = makeRouter()
   router.push('/')
   await router.isReady()
-  return mount(HomeView, { global: { plugins: [pinia, router] } })
+  const wrapper = mount(HomeView, { global: { plugins: [pinia, router] } })
+  await flushPromises()
+  return wrapper
 }
 
 describe('HomeView', () => {

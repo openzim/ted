@@ -31,7 +31,7 @@ const isUnknown = computed(() => store.topics !== null && topic.value === null)
         <h1 class="page__title">{{ topic ? topicLabel(topic.name) : '' }}</h1>
       </header>
       <!-- a list per topic: choices made for a topic do not leak to another -->
-      <TalkListing :key="slug" :topic="slug" />
+      <TalkListing :key="slug" :topic="slug" @settings="store.isSettingsOpen = true" />
     </template>
   </v-container>
 </template>

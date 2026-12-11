@@ -199,6 +199,17 @@ export function withVuetify(messages: Partial<Messages>): Schema {
   return { ...messages, $vuetify: own } as Schema
 }
 
+/**
+ * Languages the reader reads, most wanted first: the interface language they
+ * chose if they did, then those of their browser. The interface exists in
+ * fewer languages than talks do, so its language alone would not tell.
+ */
+export function readerLanguages(): string[] {
+  const stored = storedLocale()
+  const browserLanguages = navigator.languages?.length ? navigator.languages : [navigator.language]
+  return [...(stored ? [stored] : []), ...browserLanguages.filter(Boolean)]
+}
+
 export const i18n = createI18n<[Schema], string, false>({
   legacy: false,
   locale: FALLBACK_LOCALE,

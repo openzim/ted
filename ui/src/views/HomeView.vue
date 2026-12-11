@@ -35,7 +35,7 @@ const popularTopics = computed(() => (store.topics ?? []).slice(0, NB_POPULAR_TO
       </RouterLink>
     </nav>
 
-    <TalkListing />
+    <TalkListing @settings="store.isSettingsOpen = true" />
   </v-container>
 </template>
 

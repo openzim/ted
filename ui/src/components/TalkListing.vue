@@ -11,57 +11,125 @@ const props = defineProps<{
   topic?: string
 }>()
 
+const emit = defineEmits<{
+  /** The reader wants to change the language talks are listed in */
+  settings: []
+}>()
+
 const { t, locale } = useI18n()
 const store = useMainStore()
-const { choices, choose, talks, titleOf, titleLanguage, hasChoices } = useTalkListing(
-  toRef(() => props.topic ?? '')
-)
-
-const isLoading = computed(() => store.talks === null)
+const {
+  choices,
+  choose,
+  talks,
+  total,
+  titleOf,
+  titleLanguage,
+  isLoading,
+  isComplete,
+  hasFailed,
+  hasChoices,
+  loadMore,
+  retry
+} = useTalkListing(toRef(() => props.topic ?? ''))
 
 /** Number of talks, written the way of the reader's language (7,000 or 7 000) */
 const count = computed(() => {
+  if (total.value === null) return null
   try {
-    return new Intl.NumberFormat(locale.value).format(talks.value.length)
+    return new Intl.NumberFormat(locale.value).format(total.value)
   } catch {
-    return String(talks.value.length)
+    return String(total.value)
   }
 })
+
+/** Name of the language talks are listed in, in that language */
+const languageName = computed(() => {
+  const language = titleLanguage.value ? store.languagesByCode.get(titleLanguage.value) : null
+  return language ? language.endonym || language.name : null
+})
+
+const isEmpty = computed(() => isComplete.value && !talks.value.length)
 </script>
 
 <template>
   <section class="talk-listing" :aria-busy="isLoading" :aria-label="t('listing.label')">
     <TalkFilters :choices="choices" @choose="choose" />
-    <v-progress-linear v-if="isLoading" class="mt-8" indeterminate color="primary" />
-    <template v-else>
-      <p class="talk-listing__count" aria-live="polite">
-        {{ talks.length ? t('listing.count', { n: count }, talks.length) : t('listing.none') }}
-      </p>
-      <TalkGrid
-        v-if="talks.length"
-        :talks="talks"
-        :title-of="titleOf"
-        :title-language="titleLanguage"
-      />
-      <div v-else class="talk-listing__empty">
-        <p>{{ t('listing.empty') }}</p>
-        <v-btn
-          v-if="hasChoices"
-          variant="outlined"
-          @click="choose({ query: '', language: '', duration: '' })"
-        >
-          {{ t('listing.reset') }}
-        </v-btn>
-      </div>
-    </template>
+
+    <p class="talk-listing__status">
+      <span class="talk-listing__count" aria-live="polite">
+        <template v-if="count !== null">
+          {{ total ? t('listing.count', { n: count }, total) : t('listing.none') }}
+        </template>
+      </span>
+      <!-- talks are only those of a language: say so, and how to change it -->
+      <button
+        v-if="languageName"
+        type="button"
+        class="talk-listing__language"
+        @click="emit('settings')"
+      >
+        {{ t('listing.inLanguage', { language: languageName }) }}
+      </button>
+    </p>
+
+    <TalkGrid
+      v-if="talks.length"
+      :talks="talks"
+      :title-of="titleOf"
+      :title-language="titleLanguage"
+      :has-more="!isComplete"
+      :is-loading="isLoading"
+      @more="loadMore"
+    />
+    <v-progress-linear v-else-if="isLoading" indeterminate color="primary" />
+
+    <v-alert v-if="hasFailed" type="error" variant="tonal" class="talk-listing__failure">
+      {{ t('app.loadFailure') }}
+      <template #append>
+        <v-btn variant="outlined" @click="retry">{{ t('listing.retry') }}</v-btn>
+      </template>
+    </v-alert>
+
+    <div v-if="isEmpty" class="talk-listing__empty">
+      <p>{{ t('listing.empty') }}</p>
+      <v-btn v-if="hasChoices" variant="outlined" @click="choose({ query: '', duration: '' })">
+        {{ t('listing.reset') }}
+      </v-btn>
+    </div>
   </section>
 </template>
 
 <style scoped>
-.talk-listing__count {
+.talk-listing__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  min-height: 1.5em;
   margin: 20px 0 16px;
   font-size: 0.875rem;
   color: rgb(var(--v-theme-muted));
+}
+
+.talk-listing__language {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.talk-listing__language:hover,
+.talk-listing__language:focus-visible {
+  color: rgb(var(--v-theme-on-background));
+}
+
+.talk-listing__failure {
+  margin-top: 16px;
 }
 
 .talk-listing__empty {

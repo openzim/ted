@@ -8,8 +8,7 @@
 	"nav": {
 		"label": "Main",
 		"talks": "Talks",
-		"topics": "Topics",
-		"language": "Language of the interface"
+		"topics": "Topics"
 	},
 	"notFound": {
 		"title": "Page not found",
@@ -18,7 +17,6 @@
 	"talk": {
 		"notFound": "This talk could not be found",
 		"views": "{count} views",
-		"language": "Read in",
 		"topics": "Topics",
 		"aboutSpeaker": "About the speaker | About the speakers",
 		"watchNext": "Watch next",
@@ -27,12 +25,6 @@
 			"failed": "The transcript could not be loaded.",
 			"empty": "This transcript is empty.",
 			"playFrom": "Play from {time}"
-		}
-	},
-	"player": {
-		"subtitles": {
-			"label": "Subtitles",
-			"off": "Off"
 		}
 	},
 	"listing": {
@@ -48,12 +40,7 @@
 			"label": "Sort by",
 			"newest": "Newest",
 			"oldest": "Oldest",
-			"popular": "Most viewed",
-			"title": "Title"
-		},
-		"language": {
-			"label": "Language",
-			"any": "All languages"
+			"popular": "Most viewed"
 		},
 		"duration": {
 			"label": "Duration",
@@ -62,7 +49,9 @@
 			"6-12": "6 to 12 minutes",
 			"12-18": "12 to 18 minutes",
 			"18plus": "Over 18 minutes"
-		}
+		},
+		"inLanguage": "Talks available in {language}",
+		"retry": "Try again"
 	},
 	"topics": {
 		"title": "Topics",
@@ -73,6 +62,25 @@
 		"search": "Search for a topic",
 		"empty": "No topic matches your search.",
 		"notFound": "This topic could not be found"
+	},
+	"settings": {
+		"title": "Settings",
+		"close": "Close",
+		"talkLanguage": {
+			"label": "Language of talks",
+			"hint": "Talks available in this language are listed, with their title in it. Talks are presented in it.",
+			"auto": "My language, when talks exist in it",
+			"all": "All languages"
+		},
+		"subtitles": {
+			"label": "Subtitles",
+			"hint": "A choice made in the player only lasts for the talk being watched.",
+			"auto": "Automatic: when a talk is not in my language",
+			"off": "Off"
+		},
+		"interface": {
+			"label": "Language of the interface"
+		}
 	},
 	"components": {
 		"noData": "Nothing matches",

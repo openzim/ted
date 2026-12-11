@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import { VSelect } from 'vuetify/components'
 import TalkPlayer from './TalkPlayer.vue'
 import type { SubtitleInfo } from '@/types/zim'
 import { installFakeTextTracks, tracksOf } from '@/testing/textTracks'
@@ -89,83 +88,80 @@ describe('TalkPlayer', () => {
     expect(tracks[1].attributes('label')).toBe('العربية')
   })
 
-  it('offers every subtitle below the video, after a way to have none', async () => {
+  it('shows no subtitles unless told to', async () => {
     const wrapper = await mountPlayer()
-    const select = wrapper.findComponent(VSelect)
-    expect(select.props('label')).toBe('Subtitles')
-    expect(select.props('items')).toEqual([
-      { title: 'Off', value: '' },
-      { title: 'English', value: 'en' },
-      { title: 'العربية', value: 'ar' },
-      { title: 'Português brasileiro', value: 'pt-br' }
-    ])
-    expect(select.props('modelValue')).toBe('')
     expect(tracksOf(wrapper.find('video').element).showing).toEqual([])
-  })
-
-  it('shows the subtitles chosen below the video, and only these', async () => {
-    const wrapper = await mountPlayer()
-    const select = wrapper.findComponent(VSelect)
-    const tracks = tracksOf(wrapper.find('video').element)
-
-    await select.setValue('ar')
-    expect(tracks.showing).toEqual(['ar'])
-    await select.setValue('pt-br')
-    expect(tracks.showing).toEqual(['pt-br'])
-    await select.setValue('')
-    expect(tracks.showing).toEqual([])
-    expect(wrapper.emitted('subtitle-change')).toEqual([['ar'], ['pt-br'], [null]])
-  })
-
-  it('follows the subtitles chosen with the controls of the player', async () => {
-    const wrapper = await mountPlayer()
-    const tracks = tracksOf(wrapper.find('video').element)
-
-    tracks.show('en')
-    await flushPromises()
-    expect(wrapper.findComponent(VSelect).props('modelValue')).toBe('en')
-    tracks.show(null)
-    await flushPromises()
-    expect(wrapper.findComponent(VSelect).props('modelValue')).toBe('')
-    expect(wrapper.emitted('subtitle-change')).toEqual([['en'], [null]])
-  })
-
-  it('chooses subtitles for the fallback player the same way', async () => {
-    vi.mocked(canPlayNatively).mockReturnValue(false)
-    const wrapper = await mountPlayer()
-    await wrapper.findComponent(VSelect).setValue('ar')
-    expect(tracksOf(wrapper.find('ogvjs-video').element).showing).toEqual(['ar'])
+    // subtitles are chosen in the settings of the application: no menu here
+    expect(wrapper.find('.v-select').exists()).toBe(false)
   })
 
   it('starts with the subtitles the page asks for, when the talk has them', async () => {
     const wrapper = await mountPlayer({ defaultSubtitle: 'PT-BR' })
     expect(tracksOf(wrapper.find('video').element).showing).toEqual(['pt-br'])
-    expect(wrapper.findComponent(VSelect).props('modelValue')).toBe('pt-br')
 
     const other = await mountPlayer({ defaultSubtitle: 'fr' })
     expect(tracksOf(other.find('video').element).showing).toEqual([])
-    expect(other.findComponent(VSelect).props('modelValue')).toBe('')
   })
 
-  it('lets the page choose subtitles', async () => {
+  it('follows the page when it asks for other subtitles', async () => {
+    const wrapper = await mountPlayer({ defaultSubtitle: 'en' })
+    const tracks = tracksOf(wrapper.find('video').element)
+    // the reader changed the settings while on the page
+    await wrapper.setProps({ defaultSubtitle: 'ar' })
+    expect(tracks.showing).toEqual(['ar'])
+    await wrapper.setProps({ defaultSubtitle: undefined })
+    expect(tracks.showing).toEqual([])
+    expect(wrapper.emitted('subtitle-change')).toEqual([['ar'], [null]])
+  })
+
+  it('tells about the subtitles chosen with the controls of the player', async () => {
     const wrapper = await mountPlayer()
-    wrapper.vm.selectSubtitle('en')
+    const tracks = tracksOf(wrapper.find('video').element)
+    tracks.show('en')
     await flushPromises()
-    expect(tracksOf(wrapper.find('video').element).showing).toEqual(['en'])
-    expect(wrapper.findComponent(VSelect).props('modelValue')).toBe('en')
+    tracks.show(null)
+    await flushPromises()
+    expect(wrapper.emitted('subtitle-change')).toEqual([['en'], [null]])
   })
 
-  it('has no subtitles menu for a talk without subtitles', async () => {
-    const wrapper = await mountPlayer({ subtitles: [] })
+  it('keeps to the subtitles asked for when the browser adds its own', async () => {
+    const wrapper = await mountPlayer({ defaultSubtitle: 'ar' })
+    const tracks = tracksOf(wrapper.find('video').element)
+    // what Chromium does once tracks are loaded, for the language of the browser
+    tracks.tracks.find((track) => track.language === 'en')!.mode = 'showing'
+    tracks.dispatchEvent(new Event('change'))
+    await flushPromises()
+    expect(tracks.showing).toEqual(['ar'])
+    expect(wrapper.emitted('subtitle-change')).toBeUndefined()
+  })
+
+  it('lets the page choose subtitles, and only these are shown', async () => {
+    const wrapper = await mountPlayer()
+    const tracks = tracksOf(wrapper.find('video').element)
+    wrapper.vm.selectSubtitle('en')
+    expect(tracks.showing).toEqual(['en'])
+    wrapper.vm.selectSubtitle('ar')
+    expect(tracks.showing).toEqual(['ar'])
+    wrapper.vm.selectSubtitle(null)
+    expect(tracks.showing).toEqual([])
+  })
+
+  it('shows subtitles in the fallback player the same way', async () => {
+    vi.mocked(canPlayNatively).mockReturnValue(false)
+    const wrapper = await mountPlayer({ defaultSubtitle: 'ar' })
+    expect(tracksOf(wrapper.find('ogvjs-video').element).showing).toEqual(['ar'])
+  })
+
+  it('plays a talk without subtitles', async () => {
+    const wrapper = await mountPlayer({ subtitles: [], defaultSubtitle: 'en' })
     expect(wrapper.find('video').exists()).toBe(true)
     expect(wrapper.findAll('track')).toHaveLength(0)
-    expect(wrapper.findComponent(VSelect).exists()).toBe(false)
   })
 
   it('makes a new player for another video', async () => {
     const wrapper = await mountPlayer()
     const first = wrapper.find('video').element
-    await wrapper.findComponent(VSelect).setValue('ar')
+    wrapper.vm.selectSubtitle('ar')
 
     await wrapper.setProps({
       src: './videos/43/video.webm',
@@ -177,7 +173,6 @@ describe('TalkPlayer', () => {
     expect(second.getAttribute('src')).toBe('./videos/43/video.webm')
     expect(wrapper.findAll('track').map((track) => track.attributes('srclang'))).toEqual(['fr'])
     // nothing is left of the choice made for the previous video
-    expect(wrapper.findComponent(VSelect).props('modelValue')).toBe('')
     expect(tracksOf(second).showing).toEqual([])
   })
 })

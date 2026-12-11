@@ -6,6 +6,7 @@ import type { TalkPreview } from '@/types/zim'
 
 const talk: TalkPreview = {
   id: '42',
+  rank: 0,
   slug: 'jane_doe_a_talk',
   title: 'A talk',
   speaker: 'Jane Doe',

@@ -1,4 +1,13 @@
-import { expect, listedTalks, open, STABLE_TALK, test } from './fixtures'
+import {
+  chooseSetting,
+  closeSettings,
+  expect,
+  listedTalks,
+  open,
+  openSettings,
+  STABLE_TALK,
+  test
+} from './fixtures'
 import type { Page } from '@playwright/test'
 
 /** State of the video of the page, as the browser sees it */
@@ -61,39 +70,52 @@ test.describe('talk page', () => {
     await expect.poll(async () => (await video(page))?.currentTime).toBeGreaterThan(601)
   })
 
-  test('offers its subtitles, in a menu fit for fingers', async ({ page }) => {
+  test('shows the subtitles chosen in the settings, in lists fit for fingers', async ({ page }) => {
     await openStableTalk(page)
     const state = await video(page)
     expect(state?.tracks).toBeGreaterThanOrEqual(20)
     // none is shown to who reads in the language spoken
     expect(state?.showing).toEqual([])
 
-    // the field as a whole is what a finger reaches
-    await page.locator('.talk-player__subtitles .v-field').click()
-    const arabic = page.getByRole('option', { name: 'العربية' })
-    await arabic.scrollIntoViewIfNeeded()
-    const box = await arabic.boundingBox()
-    expect(box?.height).toBeGreaterThanOrEqual(44)
-    await arabic.click()
+    await openSettings(page)
+    const field = page.getByRole('combobox', { name: 'Subtitles' })
+    await field.click()
+    // entries a finger can hit, once the list has finished opening
+    const entry = page.getByRole('option').first()
+    await expect.poll(async () => (await entry.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    await field.pressSequentially('العر')
+    await page.getByRole('option', { name: 'العربية' }).click()
+    await closeSettings(page)
     await expect
       .poll(async () => (await video(page))?.showing.map((track) => track.language))
       .toEqual(['ar'])
     // the subtitles themselves are in the ZIM
     await expect.poll(async () => (await video(page))?.showing[0]?.cues).toBeGreaterThan(100)
+
+    // the choice holds for other talks, and other visits
+    await page.reload()
+    await expect(page.locator('h1.talk__title')).toBeVisible()
+    await expect
+      .poll(async () => (await video(page))?.showing.map((track) => track.language))
+      .toEqual(['ar'])
   })
 
-  test('can be read in another language, subtitles following', async ({ page }) => {
+  test('is read in the language chosen in the settings, subtitles following', async ({ page }) => {
     await openStableTalk(page)
-    const language = page.getByRole('combobox', { name: 'Read in' })
-    await language.click()
-    await language.fill('Fran')
-    await page.getByRole('option', { name: 'Français' }).click()
+    await openSettings(page)
+    await chooseSetting(page, 'Language of talks', 'Fran', 'Français')
+    await closeSettings(page)
     await expect(page.locator('h1.talk__title')).not.toHaveText(STABLE_TALK.title)
     await expect(page.locator('h1.talk__title')).toHaveAttribute('lang', 'fr')
     await expect
       .poll(async () => (await video(page))?.showing.map((track) => track.language))
       .toEqual(['fr'])
     await expect(page.locator('.transcript__language')).toHaveText('Français')
+  })
+
+  test('has no menu of its own under the video', async ({ page }) => {
+    await openStableTalk(page)
+    await expect(page.locator('.talk__main .v-select, .talk__main .v-autocomplete')).toHaveCount(0)
   })
 
   test('offers its transcript, which plays the video from where asked', async ({ page }) => {
@@ -163,9 +185,7 @@ test.describe('talk page', () => {
     await expect(page.locator('h1.talk__title')).toBeVisible()
     await expect.poll(async () => (await video(page))?.readyState).toBeGreaterThanOrEqual(1)
     expect((await video(page))?.tracks).toBe(0)
-    await expect(page.locator('.talk-player__subtitles')).toHaveCount(0)
     await expect(page.locator('details.transcript')).toHaveCount(0)
-    await expect(page.locator('.talk__language')).toHaveCount(0)
   })
 
   test('says so when the talk is not in the ZIM', async ({ page, misbehaviour }) => {

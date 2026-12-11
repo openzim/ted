@@ -1,43 +1,28 @@
 import { describe, expect, it } from 'vitest'
 import {
-  DEFAULT_SORT,
+  byPopularity,
   isDuration,
+  isFiltering,
   isSort,
-  listTalks,
+  makeCollator,
+  makeMatcher,
   searchable,
   type ListingCriteria
 } from './listing'
+import { makeTalk } from '@/testing/fixtures'
 import type { TalkPreview } from '@/types/zim'
 
-function talk(id: string, overrides: Partial<TalkPreview> = {}): TalkPreview {
-  return {
-    id,
-    slug: `talk_${id}`,
-    title: `Talk ${id}`,
-    speaker: 'Jane Doe',
-    duration: 600,
-    publishedAt: '2020-01-01',
-    views: 0,
-    audioLanguage: 'en',
-    languages: ['en'],
-    topics: [],
-    ...overrides
-  }
-}
-
-const ANY: ListingCriteria = {
-  query: '',
-  language: '',
-  topic: '',
-  duration: '',
-  sort: DEFAULT_SORT
-}
-
-function ids(talks: TalkPreview[]): string[] {
-  return talks.map((item) => item.id)
-}
+const ANY: ListingCriteria = { query: '', language: '', duration: '' }
 
 const byOwnTitle = (item: TalkPreview) => item.title
+
+function matching(
+  talks: TalkPreview[],
+  criteria: Partial<ListingCriteria>,
+  titleOf = byOwnTitle
+): string[] {
+  return talks.filter(makeMatcher({ ...ANY, ...criteria }, titleOf)).map((item) => item.id)
+}
 
 describe('searchable', () => {
   it('ignores case and accents', () => {
@@ -62,7 +47,8 @@ describe('searchable', () => {
 describe('isSort and isDuration', () => {
   it('only accept known values', () => {
     expect(isSort('popular')).toBe(true)
-    expect(isSort('random')).toBe(false)
+    // sorting by title needed all talks at once: it is gone
+    expect(isSort('title')).toBe(false)
     expect(isSort(undefined)).toBe(false)
     expect(isDuration('18+')).toBe(true)
     expect(isDuration('toString')).toBe(false)
@@ -70,105 +56,36 @@ describe('isSort and isDuration', () => {
   })
 })
 
-describe('listTalks', () => {
-  // most recently published first, as in talks.json
+describe('isFiltering', () => {
+  it('tells whether talks have to be looked at one by one', () => {
+    expect(isFiltering(ANY)).toBe(false)
+    expect(isFiltering({ ...ANY, query: '  ' })).toBe(false)
+    expect(isFiltering({ ...ANY, query: 'a' })).toBe(true)
+    expect(isFiltering({ ...ANY, language: 'fr' })).toBe(true)
+    expect(isFiltering({ ...ANY, duration: '0-6' })).toBe(true)
+  })
+})
+
+describe('makeMatcher', () => {
   const talks = [
-    talk('3', { publishedAt: '2022-01-01', views: 10, title: 'Zebras', duration: 300 }),
-    talk('2', {
-      publishedAt: '2021-01-01',
-      views: 500,
+    makeTalk('3', { title: 'Zebras', duration: 300 }),
+    makeTalk('2', {
       title: 'Écoles du futur',
       speaker: 'Amélie Dupont',
       languages: ['fr', 'en'],
-      topics: ['education'],
       duration: 900
     }),
-    talk('1', {
-      publishedAt: '2020-01-01',
-      views: null,
-      title: 'apples',
-      topics: ['education', 'food'],
-      duration: 1500
-    }),
-    talk('0', { publishedAt: '', views: 50, title: 'Mangoes', duration: 360 })
+    makeTalk('1', { title: 'apples', duration: 1500 }),
+    makeTalk('0', { title: 'Mangoes', duration: 360 })
   ]
 
-  it('keeps the given order by default', () => {
-    expect(ids(listTalks(talks, ANY, byOwnTitle))).toEqual(['3', '2', '1', '0'])
-  })
-
-  it('does not change the list it is given', () => {
-    listTalks(talks, { ...ANY, sort: 'title' }, byOwnTitle)
-    expect(ids(talks)).toEqual(['3', '2', '1', '0'])
-  })
-
-  it('sorts oldest first, undated talks last', () => {
-    expect(ids(listTalks(talks, { ...ANY, sort: 'oldest' }, byOwnTitle))).toEqual([
-      '1',
-      '2',
-      '3',
-      '0'
-    ])
-  })
-
-  it('sorts by views, unknown last', () => {
-    expect(ids(listTalks(talks, { ...ANY, sort: 'popular' }, byOwnTitle))).toEqual([
-      '2',
-      '0',
-      '3',
-      '1'
-    ])
-  })
-
-  it('sorts by shown title, whatever the case and accents', () => {
-    expect(ids(listTalks(talks, { ...ANY, sort: 'title' }, byOwnTitle))).toEqual([
-      '1',
-      '2',
-      '0',
-      '3'
-    ])
-    const reversed = (item: TalkPreview) => String(9 - Number(item.id))
-    expect(ids(listTalks(talks, { ...ANY, sort: 'title' }, reversed))).toEqual(['3', '2', '1', '0'])
-  })
-
-  it('sorts titles by the rules of their language', () => {
-    const swedish = [
-      talk('1', { title: 'Zebra' }),
-      talk('2', { title: 'Ärlig' }),
-      talk('3', { title: 'Apa' })
-    ]
-    // in Swedish, Ä comes after Z; in German, with A
-    expect(ids(listTalks(swedish, { ...ANY, sort: 'title' }, byOwnTitle, 'sv'))).toEqual([
-      '3',
-      '1',
-      '2'
-    ])
-    expect(ids(listTalks(swedish, { ...ANY, sort: 'title' }, byOwnTitle, 'de'))).toEqual([
-      '3',
-      '2',
-      '1'
-    ])
-    // a language the browser does not know is no reason to fail
-    expect(listTalks(swedish, { ...ANY, sort: 'title' }, byOwnTitle, 'not a locale')).toHaveLength(
-      3
-    )
-  })
-
-  it('searches the title shown now, not the one shown before', () => {
-    const one = [talk('1', { title: 'Original' })]
-    expect(listTalks(one, { ...ANY, query: 'premier' }, () => 'Premier')).toHaveLength(1)
-    // titles of another language came meanwhile
-    expect(listTalks(one, { ...ANY, query: 'premier' }, () => 'Erste')).toHaveLength(0)
-    expect(listTalks(one, { ...ANY, query: 'erste' }, () => 'Erste')).toHaveLength(1)
+  it('matches everything when nothing is asked', () => {
+    expect(matching(talks, {})).toEqual(['3', '2', '1', '0'])
   })
 
   it('filters on language', () => {
-    expect(ids(listTalks(talks, { ...ANY, language: 'fr' }, byOwnTitle))).toEqual(['2'])
-    expect(listTalks(talks, { ...ANY, language: 'de' }, byOwnTitle)).toEqual([])
-  })
-
-  it('filters on topic', () => {
-    expect(ids(listTalks(talks, { ...ANY, topic: 'education' }, byOwnTitle))).toEqual(['2', '1'])
+    expect(matching(talks, { language: 'fr' })).toEqual(['2'])
+    expect(matching(talks, { language: 'de' })).toEqual([])
   })
 
   it.each([
@@ -177,34 +94,59 @@ describe('listTalks', () => {
     ['12-18', ['2']],
     ['18+', ['1']]
   ] as const)('filters on duration %s', (duration, expected) => {
-    expect(ids(listTalks(talks, { ...ANY, duration }, byOwnTitle))).toEqual(expected)
+    expect(matching(talks, { duration })).toEqual(expected)
   })
 
   it('searches titles and speakers, whatever the case and accents', () => {
-    expect(ids(listTalks(talks, { ...ANY, query: 'ecoles' }, byOwnTitle))).toEqual(['2'])
-    expect(ids(listTalks(talks, { ...ANY, query: 'AMELIE' }, byOwnTitle))).toEqual(['2'])
-    expect(ids(listTalks(talks, { ...ANY, query: '  ' }, byOwnTitle))).toHaveLength(4)
+    expect(matching(talks, { query: 'ecoles' })).toEqual(['2'])
+    expect(matching(talks, { query: 'AMELIE' })).toEqual(['2'])
+    expect(matching(talks, { query: '  ' })).toHaveLength(4)
   })
 
   it('wants every word, in any order', () => {
-    expect(ids(listTalks(talks, { ...ANY, query: 'dupont futur' }, byOwnTitle))).toEqual(['2'])
-    expect(listTalks(talks, { ...ANY, query: 'dupont zebras' }, byOwnTitle)).toEqual([])
+    expect(matching(talks, { query: 'dupont futur' })).toEqual(['2'])
+    expect(matching(talks, { query: 'dupont zebras' })).toEqual([])
   })
 
   it('searches the shown title and the original one', () => {
     const translated = (item: TalkPreview) => (item.id === '3' ? 'Zèbres' : item.title)
-    expect(ids(listTalks(talks, { ...ANY, query: 'zebres' }, translated))).toEqual(['3'])
-    expect(ids(listTalks(talks, { ...ANY, query: 'zebras' }, translated))).toEqual(['3'])
+    expect(matching(talks, { query: 'zebres' }, translated)).toEqual(['3'])
+    expect(matching(talks, { query: 'zebras' }, translated)).toEqual(['3'])
   })
 
   it('combines criteria', () => {
-    const criteria: ListingCriteria = {
-      query: 'jane',
-      language: 'en',
-      topic: 'education',
-      duration: '18+',
-      sort: 'popular'
-    }
-    expect(ids(listTalks(talks, criteria, byOwnTitle))).toEqual(['1'])
+    expect(matching(talks, { query: 'jane', language: 'en', duration: '18+' })).toEqual(['1'])
+  })
+})
+
+describe('byPopularity', () => {
+  it('puts most viewed talks first, unknown last, without touching the list', () => {
+    const talks = [
+      makeTalk('a', { views: 10 }),
+      makeTalk('b', { views: null }),
+      makeTalk('c', { views: 500 })
+    ]
+    expect(byPopularity(talks).map((item) => item.id)).toEqual(['c', 'a', 'b'])
+    expect(talks.map((item) => item.id)).toEqual(['a', 'b', 'c'])
+  })
+})
+
+describe('makeCollator', () => {
+  it('compares as a language does', () => {
+    // in Swedish, Ä comes after Z; in German, with A
+    expect(['Zebra', 'Ärlig', 'Apa'].sort(makeCollator('sv').compare)).toEqual([
+      'Apa',
+      'Zebra',
+      'Ärlig'
+    ])
+    expect(['Zebra', 'Ärlig', 'Apa'].sort(makeCollator('de').compare)).toEqual([
+      'Apa',
+      'Ärlig',
+      'Zebra'
+    ])
+  })
+
+  it('makes do with a language the browser does not know', () => {
+    expect(makeCollator('not a locale').compare('a', 'b')).toBeLessThan(0)
   })
 })
