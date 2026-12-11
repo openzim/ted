@@ -12,15 +12,8 @@ from kiwixstorage import KiwixStorage
 from slugify import slugify
 from zimscraperlib.logging import nicer_args_join
 
-from ted2zim.constants import (
-    GRAPHQL_URL,
-    NAME,
-    REQUESTS_TIMEOUT,
-    TOPICS_QUERY,
-    TOPICS_QUERY_NAME,
-    get_logger,
-)
-from ted2zim.utils import get_temp_fpath, request_url
+from ted2zim.constants import NAME, REQUESTS_TIMEOUT, get_logger
+from ted2zim.utils import get_all_topics, get_temp_fpath, request_url
 
 logger = get_logger()
 
@@ -146,27 +139,9 @@ class TedHandler:
             else:
                 logger.info(f"successfully uploaded playlist list to cache at {key}")
 
-    @staticmethod
-    def get_all_topics():
-        """names of all TED topics which have at least one talk"""
-
-        result_json = request_url(
-            GRAPHQL_URL,
-            {"operationName": TOPICS_QUERY_NAME, "query": TOPICS_QUERY},
-        ).json()
-        if errors := result_json.get("errors"):
-            raise ValueError(f"TED topics list returned error(s): {errors}")
-        topics = result_json["data"]["search"]["talkFacets"]["topics"]
-        if not topics:
-            raise ValueError("TED topics list came back empty")
-        # topics are returned by decreasing number of talks ; sort them so that
-        # successive runs process them in a predictable order. Values are used
-        # as-is since they are matched verbatim by the search API.
-        return sorted(topic["value"] for topic in topics)
-
     def get_list_of_all(self, mode):
         """returns a list of topics or playlists"""
-        topics_list = self.get_all_topics()
+        topics_list = get_all_topics()
         if mode == "topic":
             return topics_list
 
