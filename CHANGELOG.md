@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Use TED's new GraphQL talks index to list a topic's talks, the former search endpoint has been retired (#294)
 - Restore `ted2zim-multi --topics all` by listing topics from TED's GraphQL talks index (#296)
 - Support `all` as `--topics` value in `ted2zim` itself, as documented (#213)
+- Log enumeration progress, with an estimated remaining time, while listing the talks of topics / a playlist / links (#299)
 
 ## [3.2.1] - 2026-09-08
 

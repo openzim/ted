@@ -91,6 +91,9 @@ TEDLANGS = {
 
 REQUESTS_TIMEOUT = 30
 
+# minimum number of seconds between two progress log lines of a long operation
+PROGRESS_LOG_INTERVAL = 30
+
 
 class Global:
     debug = False
