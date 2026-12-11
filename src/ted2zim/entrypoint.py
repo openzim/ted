@@ -18,7 +18,8 @@ def main():
 
     source_group.add_argument(
         "--topics",
-        help="Comma-separated list of topics to scrape; as given on ted.com/talks",
+        help="Comma-separated list of topics to scrape; as given on ted.com/talks. "
+        "Pass all to scrape all topics",
     )
 
     source_group.add_argument(

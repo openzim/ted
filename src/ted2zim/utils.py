@@ -7,7 +7,13 @@ from http import HTTPStatus
 
 import requests
 
-from ted2zim.constants import BASE_URL, REQUESTS_TIMEOUT
+from ted2zim.constants import (
+    BASE_URL,
+    GRAPHQL_URL,
+    REQUESTS_TIMEOUT,
+    TOPICS_QUERY,
+    TOPICS_QUERY_NAME,
+)
 
 
 def has_argument(arg_name, all_args):
@@ -77,6 +83,24 @@ def request_url(url, json_data=None, *, raise_for_status: bool = True):
                 f"Failed to download {url} after {attempt} attempts "
                 f"(HTTP status {req.status_code if req else '<unknown>'})"
             ) from last_exc
+
+
+def get_all_topics():
+    """names of all TED topics which have at least one talk"""
+
+    result_json = request_url(
+        GRAPHQL_URL,
+        {"operationName": TOPICS_QUERY_NAME, "query": TOPICS_QUERY},
+    ).json()
+    if errors := result_json.get("errors"):
+        raise ValueError(f"TED topics list returned error(s): {errors}")
+    topics = result_json["data"]["search"]["talkFacets"]["topics"]
+    if not topics:
+        raise ValueError("TED topics list came back empty")
+    # topics are returned by decreasing number of talks ; sort them so that
+    # successive runs process them in a predictable order. Values are used
+    # as-is since they are matched verbatim by the search API.
+    return sorted(topic["value"] for topic in topics)
 
 
 class WebVTT:

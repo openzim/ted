@@ -47,7 +47,13 @@ from ted2zim.constants import (
 )
 from ted2zim.i18n import _, setlocale
 from ted2zim.processing import post_process_video
-from ted2zim.utils import WebVTT, get_main_title, request_url, update_subtitles_list
+from ted2zim.utils import (
+    WebVTT,
+    get_all_topics,
+    get_main_title,
+    request_url,
+    update_subtitles_list,
+)
 from ted2zim.zim import make_zim_file
 
 logger = get_logger()
@@ -317,6 +323,14 @@ class Ted2Zim:
             },
         }
         return request_url(GRAPHQL_URL, data)
+
+    def expand_all_topics(self):
+        """replaces the "all" pseudo-topic by the list of all TED topics"""
+
+        if self.topics != ["all"]:
+            return
+        self.topics = get_all_topics()
+        logger.info(f"Found {len(self.topics)} topics on ted.com/talks")
 
     def extract_videos_from_topics(self, topic):
         """extracts metadata for required number of videos on different topics"""
@@ -1557,6 +1571,7 @@ class Ted2Zim:
             self.extract_videos_from_playlist(self.playlist)
         # topic(s) mode requested
         else:
+            self.expand_all_topics()
             failed = []
             for topic in self.topics:
                 if not self.extract_videos_from_topics(topic):
