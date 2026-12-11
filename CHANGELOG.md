@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Fixed
+
+- Use TED's new GraphQL talks index to list a topic's talks, the former search endpoint has been retired (#294)
+
 ## [3.2.1] - 2026-09-08
 
 ### Fixed

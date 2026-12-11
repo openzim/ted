@@ -12,7 +12,47 @@ SCRAPER = f"{NAME} {__version__}"
 
 BASE_URL = "https://ted.com/"
 
-SEARCH_URL = "https://zenith-prod-alt.ted.com/api/search"
+GRAPHQL_URL = "https://gql.ted.com/graphql"
+
+# GraphQL operation used by https://www.ted.com/talks to list the talks of a topic.
+# Only the talk slug is of interest to us, all other details are fetched from the
+# talk page itself.
+SEARCH_QUERY_NAME = "TalkIndexSearch"
+
+SEARCH_QUERY = """\
+query TalkIndexSearch(
+  $q: String!
+  $filters: SearchTalkFilters!
+  $sort: SearchTalkSort!
+  $page: Int!
+  $perPage: Int!
+) {
+  search(
+    q: $q
+    category: VIDEOS
+    talkFilters: $filters
+    talkSort: $sort
+    page: $page
+    perPage: $perPage
+  ) {
+    status
+    results {
+      __typename
+      ... on SearchTalk {
+        slug
+      }
+    }
+    pageInfo {
+      page
+      pageCount
+      totalCount
+    }
+  }
+}
+"""
+
+# server-side maximum, larger values are silently capped to this one
+SEARCH_RESULTS_PER_PAGE = 30
 
 MATCHING = "matching"
 ALL = "all"
