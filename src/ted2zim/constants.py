@@ -54,6 +54,32 @@ query TalkIndexSearch(
 # server-side maximum, larger values are silently capped to this one
 SEARCH_RESULTS_PER_PAGE = 30
 
+# GraphQL operation listing the topics of https://www.ted.com/talks, as the facets
+# of an unfiltered talks search. Only topics which have at least one talk are
+# listed, which is what we want when scraping "all" topics.
+TOPICS_QUERY_NAME = "TalkIndexTopics"
+
+TOPICS_QUERY = """\
+query TalkIndexTopics {
+  search(
+    q: ""
+    category: VIDEOS
+    talkFilters: {}
+    talkSort: NEWEST
+    page: 1
+    perPage: 1
+  ) {
+    status
+    talkFacets {
+      topics {
+        value
+        count
+      }
+    }
+  }
+}
+"""
+
 MATCHING = "matching"
 ALL = "all"
 NONE = "none"
