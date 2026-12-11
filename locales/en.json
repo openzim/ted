@@ -5,11 +5,53 @@
 	"app": {
 		"loadFailure": "This content could not be loaded."
 	},
+	"nav": {
+		"label": "Main",
+		"talks": "Talks",
+		"topics": "Topics"
+	},
 	"notFound": {
 		"title": "Page not found",
 		"backHome": "Back to all talks"
 	},
 	"talk": {
 		"notFound": "This talk could not be found"
+	},
+	"listing": {
+		"label": "Talks",
+		"filters": "Search and filter talks",
+		"search": "Search for a talk",
+		"count": "No talk | {n} talk | {n} talks",
+		"empty": "No talk matches your search.",
+		"reset": "Show all talks",
+		"showMore": "Show more talks",
+		"sort": {
+			"label": "Sort by",
+			"newest": "Newest",
+			"oldest": "Oldest",
+			"popular": "Most viewed",
+			"title": "Title"
+		},
+		"language": {
+			"label": "Language",
+			"any": "All languages"
+		},
+		"duration": {
+			"label": "Duration",
+			"any": "Any duration",
+			"0-6": "Under 6 minutes",
+			"6-12": "6 to 12 minutes",
+			"12-18": "12 to 18 minutes",
+			"18plus": "Over 18 minutes"
+		}
+	},
+	"topics": {
+		"title": "Topics",
+		"seeAll": "See all topics",
+		"all": "All topics",
+		"count": "No topic | {n} topic | {n} topics",
+		"search": "Search for a topic",
+		"empty": "No topic matches your search.",
+		"notFound": "This topic could not be found"
 	}
 }

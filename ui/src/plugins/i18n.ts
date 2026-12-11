@@ -1,8 +1,11 @@
 import { createI18n } from 'vue-i18n'
+import { en as vuetifyEn } from 'vuetify/locale'
 import en from '../../../locales/en.json'
 
 // One chunk per language, fetched only when that language is used
 type Messages = typeof en
+// English also carries the messages of Vuetify's own components
+type Schema = Messages & { $vuetify?: typeof vuetifyEn }
 
 const localeFiles = import.meta.glob<{ default: Messages }>([
   '../../../locales/*.json',
@@ -55,26 +58,48 @@ export function isRtl(locale: string): boolean {
   return RTL_LANGUAGES.has(language)
 }
 
+// Variants of Chinese are named by script here (translatewiki), by region there (TED)
+const VARIANTS: Record<string, string[]> = {
+  'zh-hans': ['zh-cn', 'zh-sg'],
+  'zh-hant': ['zh-tw', 'zh-hk', 'zh-mo'],
+  'zh-cn': ['zh-hans'],
+  'zh-sg': ['zh-hans'],
+  'zh-tw': ['zh-hant'],
+  'zh-hk': ['zh-hant', 'zh-tw'],
+  'zh-mo': ['zh-hant', 'zh-tw']
+}
+
 /**
- * Best interface language for a list of wanted languages, most wanted first.
+ * Best of the available languages for a list of wanted languages, most wanted
+ * first, null when none fits.
  *
  * A regional variant falls back on its base language ("fr-CA" is served "fr"),
- * and a base language is served by its first regional variant when it has no
- * translation of its own ("pt" is served "pt-br").
+ * and a base language is served by its first regional variant when it is not
+ * available itself ("pt" is served "pt-br").
  */
-export function matchLocale(wanted: readonly string[], available: readonly string[]): string {
+export function findLocale(wanted: readonly string[], available: readonly string[]): string | null {
   const byLowerCode = new Map(available.map((code) => [code.toLowerCase(), code]))
   for (const candidate of wanted) {
     const code = candidate.toLowerCase()
     const exact = byLowerCode.get(code)
     if (exact) return exact
+    // the same variant named another way, by its script or by its region
+    for (const variant of VARIANTS[code] ?? []) {
+      const match = byLowerCode.get(variant)
+      if (match) return match
+    }
     const base = code.split('-')[0]
     const baseMatch = byLowerCode.get(base)
     if (baseMatch) return baseMatch
     const variant = available.find((item) => item.toLowerCase().startsWith(`${base}-`))
     if (variant) return variant
   }
-  return FALLBACK_LOCALE
+  return null
+}
+
+/** Best interface language for a list of wanted languages, English if none fits */
+export function matchLocale(wanted: readonly string[], available: readonly string[]): string {
+  return findLocale(wanted, available) ?? FALLBACK_LOCALE
 }
 
 function storedLocale(): string | null {
@@ -98,11 +123,12 @@ export function preferredLocale(forced: string | null = null): string {
   return matchLocale(browserLanguages.filter(Boolean), availableLocales)
 }
 
-export const i18n = createI18n<[Messages], string, false>({
+export const i18n = createI18n<[Schema], string, false>({
   legacy: false,
   locale: FALLBACK_LOCALE,
   fallbackLocale: FALLBACK_LOCALE,
-  messages: { en }
+  // Vuetify looks for the messages of its own components under $vuetify
+  messages: { en: { ...en, $vuetify: vuetifyEn } }
 })
 
 function applyToDocument(locale: string) {

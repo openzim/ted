@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isRtl, matchLocale } from './i18n'
+import { findLocale, isRtl, matchLocale } from './i18n'
 
 describe('matchLocale', () => {
   const available = ['en', 'fr', 'hi', 'pt-br', 'zh-hans']
@@ -27,6 +27,23 @@ describe('matchLocale', () => {
   it('falls back on English when nothing matches', () => {
     expect(matchLocale(['de', 'ja'], available)).toBe('en')
     expect(matchLocale([], available)).toBe('en')
+  })
+})
+
+describe('findLocale', () => {
+  it('gives nothing rather than English when nothing matches', () => {
+    expect(findLocale(['de'], ['en', 'fr'])).toBeNull()
+    expect(findLocale(['fr-CA'], ['en', 'fr'])).toBe('fr')
+  })
+
+  it('knows the variants of Chinese by script and by region', () => {
+    const ted = ['en', 'zh-cn', 'zh-tw']
+    expect(findLocale(['zh-hant'], ted)).toBe('zh-tw')
+    expect(findLocale(['zh-hans'], ted)).toBe('zh-cn')
+    expect(findLocale(['zh-HK'], ted)).toBe('zh-tw')
+    expect(findLocale(['zh-TW'], ['en', 'zh-hans', 'zh-hant'])).toBe('zh-hant')
+    // no better match than any Chinese
+    expect(findLocale(['zh'], ted)).toBe('zh-cn')
   })
 })
 

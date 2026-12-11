@@ -85,7 +85,7 @@ class TalkPreview(ZimModel):
     published_at: str
     views: int | None
     audio_language: str
-    # codes of the languages the title is available in, see titles/<code>.json
+    # codes of the languages the talk is available in, see titles/<code>.json
     languages: list[str]
     # slugs of the topics
     topics: list[str]
@@ -98,7 +98,11 @@ class Talks(ZimModel):
 
 
 class Titles(ZimModel):
-    """titles/<language>.json: titles of talks in one language, by talk ID"""
+    """titles/<language>.json: titles of talks in one language, by talk ID
+
+    Only for the talks whose title in this language is not the one of
+    talks.json: a talk which is not listed has its default title.
+    """
 
     language: str
     titles: dict[str, str]
