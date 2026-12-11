@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Changed
+
+- Upgrade Python dependencies: zimscraperlib 5.6.0, kiwixstorage 0.11.0, python-slugify 9.2.1, ruff 0.17.7, pyright 1.1.414, pytest 9.2.0, coverage 7.18.0, pre-commit 4.7.0, debugpy 1.8.22
+- Upgrade Docker base image to Debian 13 (trixie), which brings ffmpeg 7.1 instead of 5.1
+- Upgrade front-end assets: video.js 8.24.0, jQuery 4.1.0, Tom Select 2.7.0 and webp-hero 0.0.2 (whose bundle shrinks from 989 KB to 347 KB in every ZIM)
+
 ### Fixed
 
 - Fetch talk subtitles from TED's GraphQL transcript operation, the former subtitles endpoint has been retired, leaving every ZIM without any subtitle and with only `eng` in its language metadata (#301)

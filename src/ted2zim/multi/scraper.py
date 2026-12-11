@@ -1,4 +1,4 @@
-import datetime
+import datetime as dt
 import json
 import pathlib
 import subprocess
@@ -103,9 +103,9 @@ class TedHandler:
                 return False
             try:
                 meta = s3_storage.get_object_stat(key).meta
-                if datetime.datetime.fromisoformat(
+                if dt.datetime.fromisoformat(
                     meta.get("retrieved_on")
-                ) > datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=7):
+                ) > dt.datetime.now(dt.UTC) - dt.timedelta(days=7):
                     s3_storage.download_file(key, fpath)
                 else:
                     logger.debug(
@@ -130,9 +130,7 @@ class TedHandler:
                 s3_storage.upload_file(
                     fpath,
                     key,
-                    meta={
-                        "retrieved_on": datetime.datetime.now(datetime.UTC).isoformat()
-                    },
+                    meta={"retrieved_on": dt.datetime.now(dt.UTC).isoformat()},
                 )
             except Exception as exc:
                 logger.error(f"{key} failed to upload to cache: {exc}")

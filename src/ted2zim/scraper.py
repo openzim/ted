@@ -1,5 +1,5 @@
 import concurrent.futures
-import datetime
+import datetime as dt
 import json
 import locale
 import pathlib
@@ -1616,7 +1616,7 @@ class Ted2Zim:
             self.fname = (
                 self.fname or f"{self.name.replace(' ', '-')}_{{period}}.zim"
             ).format(
-                period=datetime.datetime.now().strftime("%Y-%m")  # noqa: DTZ005
+                period=dt.datetime.now().strftime("%Y-%m")  # noqa: DTZ005
             )
             logger.info("building ZIM file")
             if not self.output_dir.exists():

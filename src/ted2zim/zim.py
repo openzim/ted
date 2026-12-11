@@ -23,7 +23,7 @@ adapted from (`zimscraperlib/zim/filesystem.py`)."""
 
 from __future__ import annotations
 
-import datetime
+import datetime as dt
 import pathlib
 from collections.abc import Sequence
 
@@ -42,7 +42,7 @@ def make_zim_file(
     title: str,
     description: str,
     languages: Sequence[str],
-    date: datetime.date | None = None,
+    date: dt.date | None = None,
     creator: str = "-",
     publisher: str = "-",
     tags: Sequence[str] | None = None,
@@ -93,7 +93,7 @@ def make_zim_file(
             Name=metadata.NameMetadata(name),
             Title=metadata.TitleMetadata(title),
             Description=metadata.DescriptionMetadata(description),
-            Date=metadata.DateMetadata(date or datetime.date.today()),  # noqa: DTZ011
+            Date=metadata.DateMetadata(date or dt.date.today()),  # noqa: DTZ011
             Language=metadata.LanguageMetadata(list(languages)),
             Creator=metadata.CreatorMetadata(creator),
             Publisher=metadata.PublisherMetadata(publisher),
