@@ -63,3 +63,96 @@ Side benefit found on the way: the HLS `metadata.json` lists ready-made WebVTT
 subtitle files, already aligned with the stream (intro included), which
 removes the need to rebuild WebVTT from transcript cues and to compute an
 offset.
+
+## D7 — Work packages re-cut: the scraper is rewritten in one go
+
+The first plan changed the scraper in four steps (data model, on-the-fly ZIM,
+video pipeline, robustness) while keeping the legacy Jinja pages alive until
+the new interface was ready. Each of these steps would have needed throwaway
+glue to keep the legacy pages fed. Instead, WP2 replaces the whole scraper and
+ships a minimal but real interface (list of talks, talk page with a native
+video element), so that the ZIM works at every merge. The interface is then
+grown in the next packages. See the table in PLAN.md.
+
+## D8 — Talks are fetched through TED's GraphQL API only
+
+`https://gql.ted.com/graphql` is what ted.com itself queries. A `video(slug,
+language)` field returns everything the talk page used to embed, a query can
+alias it many times, and so 25 talks, or all 30 translations of a talk, come
+in one request of a fraction of a second. The legacy scraper fetched one HTML
+page per talk and per language, with a one second sleep before each. Listing
+and describing the 5 talks of the reference selection went from about 4
+minutes to 2 seconds, in 33 requests.
+
+Introspection is disabled on this API: fields were found in the website's own
+queries and by trial. Rejected: keeping HTML scraping as a fallback, which
+would double the code for a source that already broke (#302).
+
+## D9 — Videos are fetched at 480p from the HLS stream
+
+TED's HLS streams go up to 1080p. We fetch the best rendition not taller than
+480 pixels: it is what TED's downloadable MP4 was (854x480), so videos already
+in the optimization cache and new ones are alike, and it is plenty for presets
+which target 140 to 340 kbit/s. Rejected: fetching the best rendition, four
+times heavier to download for no visible gain after encoding.
+
+Both sources share the same timeline (the MP4 also starts with TED's 3.5
+second intro; durations measured at 866.98s and 867.03s on talk 2011), so the
+WebVTT files TED publishes next to the HLS stream fit both, and encoded videos
+already in the production cache stay valid.
+
+## D10 — `--languages` follows its documentation
+
+Documented behaviour: `--languages` filters on the language talks are spoken
+in, `--subtitles-enough` extends it to talks translated in these languages.
+Actual legacy behaviour: talks translated in a requested language were always
+kept, `--subtitles-enough` or not. The rewrite implements the documentation.
+No recipe of the Zimfarm uses `--languages` (they all are multilingual, with
+`--subtitles all`), so nothing in production changes; it is flagged as
+breaking in the changelog.
+
+## D11 — Optimization cache keys
+
+Videos keep their key (`<format>/<quality>/<talk id>`) and version tag, so
+that the production cache of low quality webm videos is reused as is. Legacy
+"high" entries are not reused: they were produced with the wrong preset
+(#160), under the version number of the low preset, which differs from the
+one now asked for. Pictures get new keys, since their size changed:
+`thumbnail/640x360/<talk id>` and `speaker/192x192/<speaker slug>`.
+
+## D12 — A file handed to the ZIM is not ours anymore
+
+libzim reads the content of an item when it writes its cluster, from another
+thread, possibly long after the item was added. Deleting a talk's working
+folder once its files had been added crashed the writer (segmentation fault,
+found by the first end-to-end run and reproduced by a unit test). Files are
+now handed over with `delete_fpath`, and the working folder is only removed
+once the ZIM is finished.
+
+## D13 — What counts as being blocked
+
+Review of WP2 showed the first implementation could only detect a blockage
+while listing talks: everything a talk needs afterwards (video, pictures,
+subtitles) comes from TED's CDN or through yt-dlp, where a refusal looked like
+an ordinary failure of that talk. A blocked run would have ended "successfully"
+with a fraction of its talks. The run now stops, with exit code 3, when:
+
+- TED's API answers 403 or 429 to six attempts in a row;
+- any TED server answers 429 to six attempts in a row, or asks to wait more
+  than five minutes (`Retry-After`);
+- ten talks fail one after the other, whatever the reason. Talks which fail
+  for good reasons exist (hosted on YouTube only, private) but are scattered;
+  ten in a row has not been seen and means something is wrong with the run,
+  not with the talks.
+
+A 403 from the CDN stays the failure of one talk: it is how TED says a file is
+gone.
+
+## D14 — Only Vuetify's core styles are loaded
+
+`vuetify/styles` brings utility classes (`ma-2`, `d-flex`…) which, compiled
+for old browsers by the legacy plugin, weigh 1.05 MB of the 1.2 MB stylesheet
+embedded in every ZIM. The interface used twelve of them. It now loads
+`vuetify/styles/core` and defines the few utilities it needs: the stylesheet
+is 143 kB. Rejected: a Sass settings file trimming Vuetify's utilities map,
+which needs a Sass toolchain for the same result.
