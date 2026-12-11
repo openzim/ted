@@ -690,7 +690,11 @@ class Ted2Zim:
                 )
                 info.talks_count += 1
             for language, translation in talk.translations.items():
-                titles.setdefault(language, {})[talk.id] = translation.title
+                # the title lists of talks already show is not said again: for
+                # most talks, this is the whole of the English file
+                titles.setdefault(language, {})
+                if translation.title != talk.title:
+                    titles[language][talk.id] = translation.title
                 if language not in language_details:
                     language_details[language] = self._language_info(talk, language)
                 language_details[language].talks_count += 1

@@ -149,10 +149,18 @@ def test_titles(zim: Archive, config: schemas.Config, talks: list[schemas.TalkPr
             read_json(zim, f"titles/{language.code}.json")
         )
         assert titles.language == language.code
-        assert len(titles.titles) == language.talks_count
-        assert set(titles.titles) == {
-            talk.id for talk in talks if language.code in talk.languages
+        # only titles which differ from the default one of their talk are there
+        in_language = {
+            talk.id: talk for talk in talks if language.code in talk.languages
         }
+        assert set(titles.titles) <= set(in_language)
+        for talk_id, title in titles.titles.items():
+            assert title
+            assert title != in_language[talk_id].title
+    french = schemas.Titles.model_validate(read_json(zim, "titles/fr.json"))
+    assert STABLE_TALK_ID in french.titles
+    english = schemas.Titles.model_validate(read_json(zim, "titles/en.json"))
+    assert STABLE_TALK_ID not in english.titles
 
 
 def test_every_talk_is_complete(zim: Archive, talks: list[schemas.TalkPreview]):

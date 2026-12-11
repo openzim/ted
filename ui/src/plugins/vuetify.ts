@@ -15,10 +15,14 @@ const light: ThemeDefinition = {
   colors: {
     primary: TED_RED,
     secondary: '#121212',
-    background: '#FFFFFF',
+    background: '#F6F6F6',
     surface: '#FFFFFF',
-    'surface-variant': '#F6F6F6',
-    'on-surface-variant': '#121212'
+    'on-background': '#121212',
+    'on-surface': '#121212',
+    // secondary text: 6.4:1 against the background
+    muted: '#5B5B5B',
+    // stands for a picture which is loading or missing
+    placeholder: '#E2E2E2'
   }
 }
 

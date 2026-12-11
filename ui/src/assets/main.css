@@ -16,6 +16,40 @@ body {
     sans-serif;
 }
 
+/* Pages share their width, margins and heading */
+.page {
+  max-width: 1280px;
+  padding-block: 32px 64px;
+}
+
+.page__header {
+  margin-bottom: 32px;
+  text-align: center;
+}
+
+.page__title {
+  font-size: clamp(1.75rem, 1.2rem + 2vw, 2.5rem);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.page__lead {
+  max-width: 720px;
+  margin: 12px auto 0;
+  color: rgb(var(--v-theme-muted));
+}
+
+@media (max-width: 600px) {
+  .page {
+    padding-block: 20px 48px;
+  }
+
+  .page__header {
+    margin-bottom: 24px;
+  }
+}
+
 /* The few utility classes we use, Vuetify's own not being loaded */
 .d-flex {
   display: flex;
@@ -49,6 +83,10 @@ body {
   margin-top: 8px;
 }
 
+.mt-8 {
+  margin-top: 32px;
+}
+
 .mb-0 {
   margin-bottom: 0;
 }
@@ -63,6 +101,10 @@ body {
 
 .py-8 {
   padding-block: 32px;
+}
+
+.py-12 {
+  padding-block: 48px;
 }
 
 .py-16 {

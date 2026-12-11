@@ -1,31 +1,59 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import TalkCard from '@/components/TalkCard.vue'
+import TalkListing from '@/components/TalkListing.vue'
+import TopicPills from '@/components/TopicPills.vue'
 import { useMainStore } from '@/stores/main'
+
+/** Number of topics offered on the home page, the most used ones */
+const NB_POPULAR_TOPICS = 14
 
 const { t } = useI18n()
 const store = useMainStore()
-const failed = ref(false)
 
-onMounted(async () => {
-  try {
-    await store.fetchTalks()
-  } catch (error) {
-    console.error('Failed to load talks:', error)
-    failed.value = true
-  }
-})
+const playlist = computed(() => store.config?.playlist ?? null)
+const popularTopics = computed(() => (store.topics ?? []).slice(0, NB_POPULAR_TOPICS))
 </script>
 
 <template>
-  <v-container class="py-8">
-    <v-alert v-if="failed" type="error" variant="tonal">{{ t('app.loadFailure') }}</v-alert>
-    <v-progress-linear v-else-if="!store.talks" indeterminate color="primary" />
-    <v-row v-else>
-      <v-col v-for="talk in store.talks" :key="talk.id" cols="12" sm="6" md="4" lg="3">
-        <TalkCard :talk="talk" />
-      </v-col>
-    </v-row>
+  <v-container class="page">
+    <header class="page__header">
+      <h1 class="page__title" dir="auto">{{ playlist?.title ?? store.config?.title }}</h1>
+      <p v-if="playlist?.description ?? store.config?.description" class="page__lead" dir="auto">
+        {{ playlist?.description ?? store.config?.description }}
+      </p>
+    </header>
+
+    <nav v-if="popularTopics.length > 1" class="home__topics" :aria-label="t('topics.title')">
+      <TopicPills :topics="popularTopics" />
+      <RouterLink
+        v-if="(store.topics?.length ?? 0) > popularTopics.length"
+        :to="{ name: 'topics' }"
+        class="home__all-topics"
+      >
+        {{ t('topics.seeAll') }}
+      </RouterLink>
+    </nav>
+
+    <TalkListing />
   </v-container>
 </template>
+
+<style scoped>
+.home__topics {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 40px;
+}
+
+.home__topics :deep(.topic-pills) {
+  justify-content: center;
+}
+
+.home__all-topics {
+  color: inherit;
+  font-weight: 600;
+}
+</style>

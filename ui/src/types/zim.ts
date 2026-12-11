@@ -76,7 +76,10 @@ export interface Talks {
 /** titles/<language>.json */
 export interface Titles {
   language: string
-  /** by talk ID */
+  /**
+   * By talk ID, for the talks whose title in this language is not the one of
+   * talks.json: a talk which is not listed has its default title
+   */
   titles: Record<string, string>
 }
 

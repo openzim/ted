@@ -30,3 +30,12 @@ at and how.
 - **`--use-any-optimized-version`.** It reuses whatever the cache has,
   including "high quality" videos encoded by versions up to 3.3.0 with the
   wrong preset (see D11).
+- **Very long lists once scrolled.** Cards are added as the reader scrolls and
+  never removed: after 1200 cards, coming back to the list takes about 3 s on
+  a slow phone. Readers who scroll that far without searching are assumed
+  rare; a windowed list would be the answer.
+- **Plural forms.** Messages with a count offer three forms (none, one,
+  several). Languages which need more (Russian, Arabic, Polish…) will need
+  plural rules to be given to vue-i18n when their translation arrives.
+- **Real devices.** Timings on slow phones are Chromium with a slowed down
+  processor, not phones.

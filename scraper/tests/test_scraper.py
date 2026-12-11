@@ -501,6 +501,11 @@ def test_add_listings(make_scraper, tmp_path):
         (folder / "titles" / "fr.json").read_text()
     )
     assert titles == schemas.Titles(language="fr", titles={"1": "older in fr"})
+    # titles which lists already show are not said again
+    english = schemas.Titles.model_validate_json(
+        (folder / "titles" / "en.json").read_text()
+    )
+    assert english == schemas.Titles(language="en", titles={})
     assert {path.stem for path in (folder / "titles").iterdir()} == {
         "en",
         "es",
