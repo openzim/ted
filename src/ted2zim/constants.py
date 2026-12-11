@@ -91,6 +91,25 @@ TEDLANGS = {
 
 REQUESTS_TIMEOUT = 30
 
+# GraphQL operation returning the transcript of a talk in a given language, used
+# by the transcript tab of a talk page. Cue times are in milliseconds, relative to
+# the talk video.
+TRANSCRIPT_QUERY_NAME = "Transcript"
+
+TRANSCRIPT_QUERY = """\
+query Transcript($id: ID!, $language: String!) {
+  translation(videoId: $id, language: $language) {
+    paragraphs {
+      cues {
+        text
+        time
+        endTime
+      }
+    }
+  }
+}
+"""
+
 # minimum number of seconds between two progress log lines of a long operation
 PROGRESS_LOG_INTERVAL = 30
 

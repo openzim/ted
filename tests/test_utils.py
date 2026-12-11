@@ -149,3 +149,96 @@ def test_progress_logger_report_without_estimate(fake_clock, total, done, expect
     progress.done = done
     fake_clock(60)
     assert progress.report() == expected
+
+
+def transcript_payload(translation):
+    return {"data": {"translation": translation}}
+
+
+TRANSCRIPT = {
+    "paragraphs": [
+        {
+            "cues": [
+                {
+                    "text": "In 1606, a large trading ship struck",
+                    "time": 6919,
+                    "endTime": 9000,
+                },
+                {
+                    "text": "  a rock off the coast of Lisbon.  ",
+                    "time": 9000,
+                    "endTime": 12925,
+                },
+            ]
+        },
+        {
+            "cues": [
+                {"text": "It was black peppercorns.", "time": 23686, "endTime": 26314}
+            ]
+        },
+    ]
+}
+
+
+def test_json_to_vtt():
+    assert utils.WebVTT.json_to_vtt(TRANSCRIPT, offset=0) == (
+        "WEBVTT\n\n"
+        "00:00:06.919 --> 00:00:09.000\n"
+        "In 1606, a large trading ship struck\n\n"
+        "00:00:09.000 --> 00:00:12.925\n"
+        "a rock off the coast of Lisbon.\n\n"
+        "00:00:23.686 --> 00:00:26.314\n"
+        "It was black peppercorns.\n\n"
+    )
+
+
+def test_json_to_vtt_offset():
+    # the offset accounts for the intro domains of the talk video
+    vtt = utils.WebVTT.json_to_vtt(TRANSCRIPT, offset=3600000)
+    assert "01:00:06.919 --> 01:00:09.000" in vtt
+
+
+@pytest.mark.parametrize(
+    "translation",
+    [
+        pytest.param({"paragraphs": []}, id="no_paragraph"),
+        pytest.param({"paragraphs": [{"cues": []}]}, id="no_cue"),
+        pytest.param({"paragraphs": None}, id="null_paragraphs"),
+    ],
+)
+def test_json_to_vtt_without_cue(translation):
+    assert utils.WebVTT.json_to_vtt(translation, offset=0) == "WEBVTT\n\n"
+
+
+def test_webvtt_convert(fake_request_url):
+    fake_request_url(transcript_payload(TRANSCRIPT))
+    vtt = utils.WebVTT(158826, "fr").convert(offset=0)
+    assert vtt is not None
+    assert vtt.startswith("WEBVTT\n\n00:00:06.919 --> 00:00:09.000\n")
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        # TED has no transcript in that language for that talk
+        pytest.param({"data": {"translation": None}}, id="no_translation"),
+        pytest.param({"data": None}, id="no_data"),
+    ],
+)
+def test_webvtt_convert_without_transcript(fake_request_url, payload):
+    fake_request_url(payload)
+    assert utils.WebVTT(158826, "xx").convert(offset=0) is None
+
+
+def test_webvtt_convert_logs_graphql_errors(fake_request_url, monkeypatch):
+    # a failing query means every subtitle of every talk is missing, so it must
+    # not be mistaken for TED simply having no transcript
+    errors = []
+    monkeypatch.setattr(utils.logger, "error", errors.append)
+    fake_request_url(
+        {"errors": [{"message": 'Cannot query field "endTime"'}], "data": None}
+    )
+
+    assert utils.WebVTT(158826, "fr").convert(offset=0) is None
+    assert len(errors) == 1
+    assert "Cannot query field" in errors[0]

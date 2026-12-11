@@ -53,7 +53,6 @@ from ted2zim.utils import (
     get_all_topics,
     get_main_title,
     request_url,
-    update_subtitles_list,
 )
 from ted2zim.zim import make_zim_file
 
@@ -486,8 +485,8 @@ class Ted2Zim:
             "languageCode": lang["languageCode"],
         }
 
-    def generate_subtitle_list(self, video_id, langs, page_lang, audio_lang):
-        """List of all subtitle languages with link to their pages"""
+    def generate_subtitle_list(self, langs, page_lang, audio_lang):
+        """List of the subtitle languages to include for a talk"""
 
         subtitles = []
         if self.subtitles_setting == ALL or (
@@ -519,7 +518,7 @@ class Ted2Zim:
                     or lang["languageCode"] in self.source_languages
                 ]
 
-        return update_subtitles_list(video_id, subtitles)
+        return subtitles
 
     def generate_urls_for_other_languages(self, url, languages):
         """Possible URLs for other requested languages based on a video url"""
@@ -874,9 +873,7 @@ class Ted2Zim:
         )
         if video_link and not metadata_link:
             logger.warning(f"metadata link is missing for {url}")
-        subtitles = self.generate_subtitle_list(
-            video_id, langs, lang_code, native_talk_language
-        )
+        subtitles = self.generate_subtitle_list(langs, lang_code, native_talk_language)
         return self.update_videos_list(
             video_id=video_id,
             lang_code=lang_code,
@@ -1414,13 +1411,13 @@ class Ted2Zim:
         valid_subs = []
         for subtitle in video["subtitles"]:
             time.sleep(0.5)  # throttling
-            vtt_subtitle = WebVTT(subtitle["link"]).convert(
+            vtt_subtitle = WebVTT(video["id"], subtitle["languageCode"]).convert(
                 offset=video["subtitles_offset"]
             )
             if not vtt_subtitle:
                 logger.warning(
-                    f"Subtitle file for {subtitle['languageCode']}, downloaded from "
-                    f"{subtitle['link']}, could not be created"
+                    f"Subtitle file for {subtitle['languageCode']} of video "
+                    f"{video['id']} could not be created"
                 )
                 continue
             valid_subs.append(subtitle)
