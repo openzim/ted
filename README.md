@@ -26,7 +26,16 @@ Make sure that you have `python3`, `unzip`, `ffmpeg`, `wget` and `curl` installe
 #### Setup the package
 One can easily install the PyPI version but let's setup the source version.
 
-First, clone this repository.
+First, clone this repository. It holds two projects: the scraper, in Python, lives in `scraper/` and the user interface embedded in the ZIMs, in Vue.js, lives in `ui/`. See [CONTRIBUTING.md](CONTRIBUTING.md) for details.
+
+Build the user interface (Node.js 26 is required); the result lands in `scraper/src/ted2zim/zimui`, from where the scraper picks it up.
+
+```bash
+cd ui
+npm ci
+npm run build
+cd ..
+```
 
 If you do not already have it on your system, install hatch to build the software and manage virtual environments (you might be interested by our detailed [Developer Setup](https://github.com/openzim/_python-bootstrap/wiki/Developer-Setup) as well).
 
@@ -34,9 +43,10 @@ If you do not already have it on your system, install hatch to build the softwar
 pip3 install hatch
 ```
 
-Start a hatch shell: this will install software including dependencies in an isolated virtual environment.
+Start a hatch shell from the `scraper` folder: this will install software including dependencies in an isolated virtual environment.
 
 ```bash
+cd scraper
 hatch shell
 ```
 
@@ -46,7 +56,7 @@ That's it. You can now run `ted2zim` from your terminal
 ted2zim --topics [TOPICS] --name [NAME]
 ```
 
-For the full list of arguments, see [this](ted2zim/entrypoint.py) file or run the following
+For the full list of arguments, see [this](scraper/src/ted2zim/entrypoint.py) file or run the following
 ```bash
 ted2zim --help
 ```

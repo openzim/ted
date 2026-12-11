@@ -12,7 +12,7 @@ A release-ready ted2zim 4.0 on the `v4` branch:
   Python scraper in `scraper/`, Vue 3 UI in `ui/`, translations in `locales/`;
 - the scraper produces JSON data + media, the UI renders them (no more
   server-side rendered Jinja pages);
-- every open issue of the repository handled, except #200 and #117;
+- every open issue of the repository handled, except #200;
 - a page listing all talks of a given topic;
 - look and feel inspired by the current ted.com;
 - CLI flags of `ted2zim` and `ted2zim-multi` stay compatible, so existing
@@ -52,11 +52,11 @@ fallback path), kiwix-apple and kiwix-android readers, a full-size ZIM.
 
 | # | Package | Issues | Status |
 |---|---|---|---|
-| 0 | Baseline integration harness on the 3.3.0 code: Docker build, small real ZIM over several topics, `zimcheck`, reference screenshots | #286 | todo |
-| 1 | Restructure to `scraper/` + `ui/` + `locales/`; multi-stage Dockerfile; CI and QA for both halves | – | todo |
+| 0 | Baseline integration harness on the 3.3.0 code: Docker build, small real ZIM over several topics, `zimcheck`, reference screenshots | #286 | done (#308) |
+| 1 | Restructure to `scraper/` + `ui/` + `locales/`; multi-stage Dockerfile; CI and QA for both halves | – | done (#308) |
 | 2 | Scraper data model: typed schemas, JSON output instead of rendered HTML; deduplicated speaker images and subtitles | #263, #267 | todo |
 | 3 | Add items to the ZIM on the fly instead of staging everything on disk | #21 | todo |
-| 4 | Video pipeline: always re-encode, quality preset selectable | #160 | todo |
+| 4 | Video pipeline: download from HLS, always re-encode, quality preset selectable | #160, #117 | todo |
 | 5 | Robustness: surfaced exceptions, blockage detection, request pacing, log levels, progress JSON | #304, #138, #71, #193, #186 | todo |
 | 6 | UI shell: Vue 3 + Vuetify + Pinia + vue-router + vue-i18n; home with fast pagination, language filter, topics index, per-topic page | #56, #218, #233, #284, #191, #195 | todo |
 | 7 | Talk page: video.js 10, ogv.js fallback, touch-sized subtitle menu, transcript, related talks and topics, layout fixes | #305, #236, #178, #179, #281, #282, #283 | todo |
@@ -65,16 +65,13 @@ fallback path), kiwix-apple and kiwix-android readers, a full-size ZIM.
 | 10 | Integration + e2e tests wired in CI, daily run against live TED | #286 | todo |
 | 11 | Docs, changelog, `offliner-definition.json`, release issue, final PR | #307 | todo |
 
-Not in 4.0: #200 (cache titles/descriptions/subtitles), #117 (videos in
-unsupported formats).
+Not in 4.0: #200 (cache titles/descriptions/subtitles). #117 came back in scope,
+see D6.
 
 ## Reference selection for live tests
 
-TED topics with very few talks (counts on 2026-12-11), so that several topics
-are covered by about ten talks:
+`--topics "ideas studio,drawing,public service,hinduism"`: 5 talks, about 42
+minutes of video (measured on 2026-12-11), see D5 in the decisions log.
 
-`soccer` (1), `hinduism` (1), `veganism` (2), `drawing` (2), `esports` (3),
-`judaism` (3).
-
-Counts drift as TED publishes; tests must assert on structure and lower
+Selections drift as TED publishes; tests must assert on structure and lower
 bounds, never on exact totals.

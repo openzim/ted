@@ -7,7 +7,7 @@ on:
       - main
 
 jobs:
-  check-qa:
+  check-scraper-qa:
     runs-on: ubuntu-24.04
 
     steps:
@@ -16,19 +16,46 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
-          python-version-file: pyproject.toml
+          python-version-file: scraper/pyproject.toml
           architecture: x64
 
       - name: Install dependencies (and project)
+        working-directory: scraper
         run: |
           pip install -U pip
           pip install -e .[qa,scripts,test]
 
       - name: Check Linting
+        working-directory: scraper
         run: inv check-lint
 
       - name: Check Formatting
+        working-directory: scraper
         run: inv check-format
 
       - name: Check Type
+        working-directory: scraper
         run: inv check-type
+
+  check-ui-qa:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: ui/package.json
+
+      - name: Install JS dependencies
+        working-directory: ui
+        run: npm ci
+
+      - name: Check prettier
+        working-directory: ui
+        run: npm run format-check
+
+      - name: Check eslint
+        working-directory: ui
+        run: npm run lint-check

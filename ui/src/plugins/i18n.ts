@@ -1,0 +1,138 @@
+import { createI18n } from 'vue-i18n'
+import en from '../../../locales/en.json'
+
+// One chunk per language, fetched only when that language is used
+type Messages = typeof en
+
+const localeFiles = import.meta.glob<{ default: Messages }>([
+  '../../../locales/*.json',
+  '!../../../locales/en.json',
+  '!../../../locales/qqq.json'
+])
+
+const FALLBACK_LOCALE = 'en'
+const STORAGE_KEY = 'ted2zim-ui-locale'
+
+// Languages written right-to-left among those the UI may be translated into, as
+// translatewiki codes: a script subtag decides when there is one ("ku-arab" is
+// right-to-left, "ks-deva" is not)
+const RTL_SCRIPTS = new Set(['arab', 'hebr', 'nkoo', 'syrc', 'thaa'])
+const LTR_SCRIPTS = new Set(['cyrl', 'deva', 'latn'])
+const RTL_LANGUAGES = new Set([
+  'ar',
+  'arc',
+  'azb',
+  'ckb',
+  'dv',
+  'fa',
+  'he',
+  'ks',
+  'mzn',
+  'nqo',
+  'pnb',
+  'ps',
+  'sd',
+  'skr',
+  'ug',
+  'ur',
+  'yi'
+])
+
+function codeOf(path: string): string {
+  return path.replace(/^.*\/([^/]+)\.json$/, '$1')
+}
+
+/** Codes of the languages the interface is translated into */
+export const availableLocales: string[] = [
+  FALLBACK_LOCALE,
+  ...Object.keys(localeFiles).map(codeOf)
+].sort()
+
+export function isRtl(locale: string): boolean {
+  const [language, ...subtags] = locale.toLowerCase().split('-')
+  if (subtags.some((subtag) => RTL_SCRIPTS.has(subtag))) return true
+  if (subtags.some((subtag) => LTR_SCRIPTS.has(subtag))) return false
+  return RTL_LANGUAGES.has(language)
+}
+
+/**
+ * Best interface language for a list of wanted languages, most wanted first.
+ *
+ * A regional variant falls back on its base language ("fr-CA" is served "fr"),
+ * and a base language is served by its first regional variant when it has no
+ * translation of its own ("pt" is served "pt-br").
+ */
+export function matchLocale(wanted: readonly string[], available: readonly string[]): string {
+  const byLowerCode = new Map(available.map((code) => [code.toLowerCase(), code]))
+  for (const candidate of wanted) {
+    const code = candidate.toLowerCase()
+    const exact = byLowerCode.get(code)
+    if (exact) return exact
+    const base = code.split('-')[0]
+    const baseMatch = byLowerCode.get(base)
+    if (baseMatch) return baseMatch
+    const variant = available.find((item) => item.toLowerCase().startsWith(`${base}-`))
+    if (variant) return variant
+  }
+  return FALLBACK_LOCALE
+}
+
+function storedLocale(): string | null {
+  try {
+    return window.localStorage.getItem(STORAGE_KEY)
+  } catch {
+    // storage is unavailable in some readers
+    return null
+  }
+}
+
+/** Interface language: the reader's explicit choice, otherwise the browser's languages */
+export function preferredLocale(): string {
+  const stored = storedLocale()
+  if (stored && availableLocales.includes(stored)) return stored
+  const browserLanguages = navigator.languages?.length ? navigator.languages : [navigator.language]
+  return matchLocale(browserLanguages.filter(Boolean), availableLocales)
+}
+
+export const i18n = createI18n<[Messages], string, false>({
+  legacy: false,
+  locale: FALLBACK_LOCALE,
+  fallbackLocale: FALLBACK_LOCALE,
+  messages: { en }
+})
+
+function applyToDocument(locale: string) {
+  document.documentElement.setAttribute('lang', locale)
+  document.documentElement.setAttribute('dir', isRtl(locale) ? 'rtl' : 'ltr')
+}
+
+/** Load the messages of a language if needed, then make it the active one */
+export async function setLocale(locale: string, { persist = false } = {}): Promise<void> {
+  let target = availableLocales.includes(locale) ? locale : FALLBACK_LOCALE
+  if (target !== FALLBACK_LOCALE && !i18n.global.availableLocales.includes(target)) {
+    const path = Object.keys(localeFiles).find((item) => codeOf(item) === target)
+    try {
+      if (!path) throw new Error('no such locale file')
+      const messages = await localeFiles[path]()
+      i18n.global.setLocaleMessage(target, messages.default)
+    } catch (error) {
+      // an interface in English beats no interface at all
+      console.error(`Failed to load locale ${target}, falling back on English:`, error)
+      target = FALLBACK_LOCALE
+    }
+  }
+  i18n.global.locale.value = target
+  applyToDocument(target)
+  if (persist) {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, target)
+    } catch {
+      // not being able to remember the choice is not worth failing for
+    }
+  }
+}
+
+export default async function loadI18n() {
+  await setLocale(preferredLocale())
+  return i18n
+}

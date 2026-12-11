@@ -7,7 +7,7 @@ on:
       - main
 
 jobs:
-  run-tests:
+  test-scraper:
     runs-on: ubuntu-24.04
 
     steps:
@@ -16,15 +16,17 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
-          python-version-file: pyproject.toml
+          python-version-file: scraper/pyproject.toml
           architecture: x64
 
       - name: Install dependencies (and project)
+        working-directory: scraper
         run: |
           pip install -U pip
           pip install -e .[test,scripts]
 
       - name: Run the tests
+        working-directory: scraper
         run: inv coverage --args "-vvv"
 
       - name: Upload coverage report to codecov
@@ -33,31 +35,117 @@ jobs:
           fail_ci_if_error: true
           token: ${{ secrets.CODECOV_TOKEN }}
 
-  build_python:
+  build-scraper:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: ui/package.json
+
+      - name: Build ZIM UI
+        working-directory: ui
+        run: |
+          npm ci
+          npm run build
 
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
-          python-version-file: pyproject.toml
+          python-version-file: scraper/pyproject.toml
           architecture: x64
 
       - name: Ensure we can build Python targets
+        working-directory: scraper
         run: |
           pip install -U pip build
           python3 -m build --sdist --wheel
 
-  build_docker:
+      - name: Ensure the wheel contains the ZIM UI
+        working-directory: scraper
+        run: |
+          unzip -l dist/*.whl | grep -q "ted2zim/zimui/index.html"
+          tar -tzf dist/*.tar.gz | grep -q "ted2zim/zimui/index.html"
+
+      - name: Ensure both packages contain the license
+        working-directory: scraper
+        run: |
+          unzip -l dist/*.whl | grep -q "licenses/LICENSE"
+          tar -tzf dist/*.tar.gz | grep -q "/LICENSE$"
+
+  build-and-test-ui:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
 
-      - name: Ensure we can build the Docker image
-        run: |
-          docker build -t testimage .
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: ui/package.json
 
-      - name: Ensure we can start the Docker image
+      - name: Install dependencies
+        working-directory: ui
+        run: npm ci
+
+      - name: Test
+        working-directory: ui
+        run: npm run test:unit
+
+      - name: Build
+        working-directory: ui
+        run: npm run build
+
+  # this job replaces the standard "build_docker" job since it builds the docker image
+  run-integration-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    # runs scrape ted.com for real and share an optimization cache: one at a time
+    concurrency:
+      group: integration-tests-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Ensure we can build the Docker image
+        run: docker build -t ted2zim .
+
+      - name: Ensure the Docker image contains the packaged ZIM UI
         run: |
-          docker run --rm testimage
+          docker run --rm ted2zim python -c "from pathlib import Path; import ted2zim; path = Path(ted2zim.__file__).parent / 'zimui'; assert (path / 'index.html').is_file() and (path / 'assets').is_dir(), 'zimui not found'"
+
+      - name: Run scraper
+        env:
+          OPTIMIZATION_CACHE_URL: ${{ secrets.OPTIMIZATION_CACHE_URL }}
+        run: |
+          mkdir -p output
+          docker run --rm -v "$PWD/output:/output" ted2zim ted2zim \
+            --topics "ideas studio,drawing,public service,hinduism" \
+            --name ted_mul_tests \
+            --title "TED tests" \
+            --description "TED talks for integration tests" \
+            --low-quality --format webm --subtitles all \
+            --optimization-cache "$OPTIMIZATION_CACHE_URL" \
+            --output /output --zim-file ted_tests.zim || EXIT_CODE=$?
+          sudo chown -R "$(id -u -n):$(id -g -n)" "$PWD/output"
+          exit ${EXIT_CODE:-0}
+
+      - name: Archive ZIM
+        uses: actions/upload-artifact@v7
+        with:
+          name: ted_tests.zim
+          path: output/ted_tests.zim
+          retention-days: 7
+
+      - name: Run zimcheck
+        run: |
+          docker run --rm -v "$PWD/output:/output:ro" ghcr.io/openzim/zim-tools:3.8.0 \
+            zimcheck --empty --checksum --integrity --metadata --favicon --main /output/ted_tests.zim
+
+      - name: Run integration test suite
+        run: |
+          docker run --rm \
+            -v "$PWD/scraper/tests-integration:/tests-integration:ro" \
+            -v "$PWD/output:/output:ro" \
+            ted2zim bash -c "pip install --no-cache-dir pytest==9.2.0 && pytest -v -p no:cacheprovider /tests-integration/integration.py"

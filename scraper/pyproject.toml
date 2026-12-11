@@ -1,12 +1,11 @@
 [build-system]
-requires = ["hatchling", "hatch-openzim"]
+requires = ["hatchling", "hatch-openzim>=0.3.0"]
 build-backend = "hatchling.build"
 
 [project]
 name = "ted2zim"
 requires-python = ">=3.14,<3.15"
 description = "Make ZIM file from TED Talks"
-readme = "README.md"
 dependencies = [
   # 3.0+ is held back by botocore (via kiwixstorage -> boto3), which requires
   # python-dateutil<3.0.0
@@ -20,7 +19,7 @@ dependencies = [
   "python-slugify==9.2.1",
   "yt-dlp", # yt-dlp should be updated as frequently as possible
 ]
-dynamic = ["authors", "classifiers", "keywords", "license", "version", "urls"]
+dynamic = ["authors", "classifiers", "keywords", "license", "readme", "version", "urls"]
 
 [tool.hatch.metadata]
 allow-direct-references = true
@@ -28,6 +27,7 @@ allow-direct-references = true
 [tool.hatch.metadata.hooks.openzim-metadata]
 kind = "scraper"
 additional-keywords = ["ted"]
+readme = "../README.md"
 
 [tool.hatch.build.hooks.openzim-build]
 dependencies = [ "zimscraperlib==5.6.0"] # required for fix_ogv_dist
@@ -59,13 +59,11 @@ ted2zim-multi = "ted2zim.multi.entrypoint:main"
 [tool.hatch.version]
 path = "src/ted2zim/__about__.py"
 
-[tool.hatch.build]
-exclude = ["/.github"]
-
 [tool.hatch.build.targets.wheel]
 packages = ["src/ted2zim"]
 artifacts = [
   "src/ted2zim/templates/assets/**",
+  "src/ted2zim/zimui/**",
 ]
 
 [tool.hatch.envs.default]
@@ -99,6 +97,7 @@ fix-all = "inv fix-all --args '{args}'"
 target-version = "py314"
 line-length = 88
 src = ["src"]
+extend-exclude = ["src/ted2zim/zimui", ".hatch"]
 
 [tool.ruff.lint]
 select = [
@@ -197,6 +196,7 @@ ban-relative-imports = "all"
 [tool.ruff.lint.per-file-ignores]
 # Tests can use magic values, assertions, and relative imports
 "tests/**/*" = ["PLR2004", "S101", "TID252"]
+"tests-integration/**/*" = ["PLR2004", "S101", "TID252"]
 
 [tool.pytest.ini_options]
 minversion = "7.3"
@@ -217,8 +217,8 @@ omit = ["src/ted2zim/__about__.py"]
 exclude_lines = ["no cov", "if __name__ == .__main__.:", "if TYPE_CHECKING:"]
 
 [tool.pyright]
-include = ["src", "tests", "tasks.py"]
-exclude = [".env/**", ".venv/**", ".hatch/**"]
+include = ["src", "tests", "tests-integration", "tasks.py"]
+exclude = [".env/**", ".venv/**", ".hatch/**", "src/ted2zim/zimui"]
 extraPaths = ["src"]
 pythonVersion = "3.14"
 typeCheckingMode = "basic"
