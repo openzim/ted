@@ -86,10 +86,14 @@ function storedLocale(): string | null {
   }
 }
 
-/** Interface language: the reader's explicit choice, otherwise the browser's languages */
-export function preferredLocale(): string {
+/**
+ * Interface language: the reader's explicit choice, otherwise the one forced when
+ * the ZIM was built if any, otherwise the browser's languages
+ */
+export function preferredLocale(forced: string | null = null): string {
   const stored = storedLocale()
   if (stored && availableLocales.includes(stored)) return stored
+  if (forced) return matchLocale([forced], availableLocales)
   const browserLanguages = navigator.languages?.length ? navigator.languages : [navigator.language]
   return matchLocale(browserLanguages.filter(Boolean), availableLocales)
 }
@@ -132,7 +136,7 @@ export async function setLocale(locale: string, { persist = false } = {}): Promi
   }
 }
 
-export default async function loadI18n() {
-  await setLocale(preferredLocale())
+export default async function loadI18n(forced: string | null = null) {
+  await setLocale(preferredLocale(forced))
   return i18n
 }

@@ -15,3 +15,56 @@ body {
     Arial,
     sans-serif;
 }
+
+/* The few utility classes we use, Vuetify's own not being loaded */
+.d-flex {
+  display: flex;
+}
+
+.align-center {
+  align-items: center;
+}
+
+.text-center {
+  text-align: center;
+}
+
+.font-weight-bold {
+  font-weight: 700;
+}
+
+.text-h4 {
+  font-size: 2rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.text-h5 {
+  font-size: 1.5rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.mt-2 {
+  margin-top: 8px;
+}
+
+.mb-0 {
+  margin-bottom: 0;
+}
+
+.mb-6 {
+  margin-bottom: 24px;
+}
+
+.py-0 {
+  padding-block: 0;
+}
+
+.py-8 {
+  padding-block: 32px;
+}
+
+.py-16 {
+  padding-block: 64px;
+}

@@ -30,3 +30,7 @@ dist-ssr
 # tsc would emit these next to the *.config.ts when `noEmit` is not honored
 /vite.config.js
 /vitest.config.js
+
+# talks copied here for the development server, see CONTRIBUTING.md
+/public/*
+!/public/favicon.png
