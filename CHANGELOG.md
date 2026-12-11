@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `--quality` to choose the quality videos are re-encoded with: `low`, `medium` (webm only) or `high` (#160)
 - `--stats-filename` to report progress in a JSON file, as expected by the Zimfarm (#186)
 - Talks can be found through the search of readers: title, speaker and description are indexed
+- Talks can be searched by title or speaker, sorted (newest, oldest, most viewed, title) and filtered by language and duration; these choices are kept in the address of the page (#56)
+- A page lists all topics of the ZIM, and each topic has a page listing its talks (#233)
+- Titles of talks are shown in the language of the reader when available (#195)
 
 ### Changed
 
@@ -30,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Long lists of talks are browsed without reloading the page: talks are added as the reader scrolls (#218)
+- The language menu has no empty first entry anymore, and can be searched (#284, #191)
 - Playlists are fetched through TED's GraphQL API: their page does not expose their description anymore, which broke `--playlist` (#302)
 - `ted2zim-multi --playlists all` lists playlists through TED's GraphQL API, the former endpoint has been retired (#296)
 - A talk which fails is reported with its reason, and all failed talks are listed at the end of the run; failures of the parallel phases were silently ignored (#304)

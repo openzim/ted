@@ -156,3 +156,42 @@ embedded in every ZIM. The interface used twelve of them. It now loads
 `vuetify/styles/core` and defines the few utilities it needs: the stylesheet
 is 143 kB. Rejected: a Sass settings file trimming Vuetify's utilities map,
 which needs a Sass toolchain for the same result.
+
+## D15 — Lists of talks are filtered in the browser, from one file
+
+`talks.json` holds one short entry per talk, and every list (home, topic,
+search, filters, sorts) is computed from it in memory. For the largest ZIM
+(about 7700 talks) this is a file of about 4 MB, half a megabyte once
+compressed in the ZIM, fetched once. Measured on a synthetic ZIM of 7000 talks
+with the processor slowed down six times, to stand for a low-end phone: first
+cards after 1.7 s, a search or a sort updated in 0.2 to 0.4 s. Rejected: one file per topic or per page of results, which multiplies
+files and round trips for no gain at this size, and would not allow searching
+across everything.
+
+Only a batch of 24 cards is rendered at a time, more being added as the
+reader scrolls: the cost of a long list is in the number of elements on the
+page, not in the data.
+
+`titles/<language>.json` only holds the titles which differ from the default
+title of their talk: the English file, which would otherwise repeat
+`talks.json`, is nearly empty.
+
+## D16 — What a reader chooses lives in the address
+
+Search, language, duration and order are query parameters of the route
+(`#/?q=…&lang=…`). Coming back from a talk restores the list as it was,
+including how far it had been scrolled: the number of talks shown is kept in
+the entry of the browser's history, so this survives a reload, while any new
+visit of the same address starts from the top. A filtered list can be
+bookmarked where the reader exposes the address of the page (the viewer of
+kiwix-serve keeps its own). Typing in the search replaces the current history entry instead
+of adding one per letter.
+
+## D17 — Language of titles
+
+Talks are not hidden according to the language of the reader: by default all
+talks of the ZIM are listed. Titles are shown in the language talks are
+filtered on if any, else in the language of the interface when talks have
+titles in it, else in the default language of each talk (English when
+translated to, its own language otherwise). This answers #195 without making
+talks disappear for readers whose language has few translations.
