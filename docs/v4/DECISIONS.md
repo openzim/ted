@@ -413,3 +413,21 @@ the settings (maintainer's call): readers set this once, for everything.
 
 The page is given its background before the interface loads, so that who
 reads in the dark gets no white flash.
+
+## D30 — Speakers have a page, found by name (#319)
+
+Readers could browse talks by topic, not by who gives them. Each speaker now
+has a page: who they are, as the talk page already said, and their talks,
+most recent first. The name of a speaker on a talk leads there, and the page
+is added to the search of readers next to talks, so that typing a name finds
+the person rather than only their talks.
+
+- A speaker is who TED gives a profile to (its slug names their files), or
+  failing that a name: the same name on several talks is one speaker.
+- Their talks are a list in pages like any other (`lists/speakers/<slug>`),
+  so the page behaves as the page of a topic does. Searching and sorting only
+  show from a dozen talks: most speakers have one or two.
+- What is said of a speaker is what TED says with their most recent talk.
+- No index of all speakers: thousands of names for the whole of TED, which
+  nobody reads through; the search of the reader is the way in. This can be
+  added if readers ask.
