@@ -1,8 +1,12 @@
 # ted2zim 4.0 — working plan
 
-Working document for the `v4` branch. It is removed before `v4` is merged to
-`main`; what must outlive the branch goes to `README.md`, `CONTRIBUTING.md`,
-`CHANGELOG.md` and the final PR description.
+Working document for the `v4` branch, with its decisions log
+([DECISIONS.md](DECISIONS.md)) and the list of what could not be verified
+([UNVERIFIED.md](UNVERIFIED.md)). They are kept on the branch for the review
+of the final PR, which links to them; removing `docs/v4/` is the last thing to
+do before `v4` is merged to `main`, once the maintainer has read them. What
+must outlive the branch is in `README.md`, `CONTRIBUTING.md` and
+`CHANGELOG.md`.
 
 ## Goal
 
@@ -66,7 +70,7 @@ fallback path), kiwix-apple and kiwix-android readers, a full-size ZIM.
 | 9 | Listings in pages instead of one file; preferences (talks language, subtitles) in a settings dialog | #218, #236 | done (#316) |
 | 10 | Dark pages for readers whose system asks for them | — | done (#318) |
 | 11 | Browse by speaker: a page per speaker, found by the search of readers | #319 | done (#320) |
-| 7 | Docs, changelog, `offliner-definition.json`, release issue, final PR | #307 | todo |
+| 7 | Docs, changelog, `offliner-definition.json`, release issue, final PR | #307 | done (#321, final PR #322) |
 
 Packages were re-cut after WP1, see D7 in the decisions log.
 
