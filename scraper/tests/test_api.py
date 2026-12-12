@@ -5,6 +5,7 @@ from ted2zim.ted import api as ted_api
 from ted2zim.ted import queries
 from ted2zim.ted.api import TedApi
 from ted2zim.ted.client import TedApiError, TedBlockedError, TedNotFoundError
+from ted2zim.ted.models import HlsMetadata
 
 
 def make_api(answers) -> tuple[TedApi, FakeGraphqlClient]:
@@ -244,13 +245,52 @@ def test_get_hls_metadata():
             {"duration": 3.5, "primaryDomain": False},
             {"duration": 600.0, "primaryDomain": True},
         ],
-        "subtitles": [
-            {"code": "en", "name": "English", "webvtt": "https://example.com/en.vtt"}
-        ],
+        # not read: whatever it holds must not matter
+        "subtitles": [{"code": "en", "name": "English", "webvtt": None}],
     }
     metadata = api.get_hls_metadata("https://example.com/metadata.json")
     assert [domain.primary_domain for domain in metadata.domains] == [False, True]
-    assert metadata.subtitles[0].webvtt == "https://example.com/en.vtt"
+    assert metadata.talk_offset == 3500
+
+
+@pytest.mark.parametrize(
+    "domains,expected",
+    [
+        # the talk comes first: nothing precedes it
+        ([{"duration": 600.0, "primaryDomain": True}], 0),
+        # several parts before the talk
+        (
+            [
+                {"duration": 3.504, "primaryDomain": False},
+                {"duration": 1.2, "primaryDomain": False},
+                {"duration": 600.0, "primaryDomain": True},
+            ],
+            4704,
+        ),
+        # binary floats: 1.001 s is 1001 ms, not 1000
+        (
+            [
+                {"duration": 1.001, "primaryDomain": False},
+                {"duration": 9, "primaryDomain": True},
+            ],
+            1001,
+        ),
+        # no part is said to be the talk: do not shift by the whole video
+        ([{"duration": 3.504}, {"duration": 600.0}], 0),
+        ([{"duration": None, "primaryDomain": None}], 0),
+        (
+            [
+                {"duration": None, "primaryDomain": False},
+                {"duration": 2.0, "primaryDomain": False},
+                {"duration": 600.0, "primaryDomain": True},
+            ],
+            2000,
+        ),
+        ([], 0),
+    ],
+)
+def test_talk_offset(domains, expected):
+    assert HlsMetadata.model_validate({"domains": domains}).talk_offset == expected
 
 
 def test_video_model_tolerates_nulls():

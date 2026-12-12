@@ -80,3 +80,12 @@ at and how.
   are not taken from the cache, so that downloads from TED are exercised),
   which was not timed. A failure is only reported the way GitHub reports any
   failed scheduled workflow, by e-mail to who last changed it.
+- **Timing of subtitles on talks without HLS stream.** Subtitles are shifted
+  by the length of TED's intro, read from the side-car of the HLS stream. A
+  talk downloaded as MP4 for want of a stream gets no shift, though its video
+  may start with the same intro: no such talk with subtitles was found to
+  check (all 34 talks looked at during a review have a stream).
+- **Failures while fetching subtitles.** Partial failures of TED's API
+  (one transcript failing in a request for twenty, timeouts, unexpected
+  shapes) could not be provoked against the live API: the handling of each is
+  covered by unit tests on made-up answers only.

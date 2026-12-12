@@ -154,27 +154,19 @@ class TopicCount(ApiModel):
     count: int = 0
 
 
-class HlsSubtitle(ApiModel):
-    code: str
-    name: Text = ""
-    webvtt: str
-
-
 class HlsDomain(ApiModel):
-    duration: float = 0.0
-    primary_domain: bool = False
+    duration: float | None = None
+    primary_domain: bool | None = None
 
 
 class HlsMetadata(ApiModel):
-    """Side-car of an HLS stream: its parts and its subtitles
+    """Side-car of an HLS stream: its parts
 
     The stream is made of parts ("domains"): TED's intro, then the talk, which
-    is the primary one. Subtitles are WebVTT files timed on the stream as a
-    whole, intro included.
+    is the primary one. What else the side-car holds is not read.
     """
 
     domains: Annotated[list[HlsDomain], NodeList] = Field(default_factory=list)
-    subtitles: Annotated[list[HlsSubtitle], NodeList] = Field(default_factory=list)
 
     @property
     def talk_offset(self) -> int:
@@ -183,6 +175,7 @@ class HlsMetadata(ApiModel):
         offset = 0.0
         for domain in self.domains:
             if domain.primary_domain:
-                break
-            offset += domain.duration
-        return int(offset * 1000)
+                return round(offset * 1000)
+            offset += domain.duration or 0.0
+        # no part is said to be the talk: nothing tells that anything precedes it
+        return 0

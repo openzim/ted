@@ -910,3 +910,44 @@ def test_add_subtitles_failure_keeps_the_talk(make_scraper, tmp_path):
     scraper.api = BrokenApi()  # pyright: ignore[reportAttributeAccessIssue]
     talk = make_talk(subtitles=["en"])
     assert scraper._add_subtitles(talk, FolderOutput(tmp_path / "zim")) == []
+
+
+def test_a_talk_does_without_subtitles_which_cannot_be_had(make_scraper):
+    scraper, _ = make_scraper(topics="science", subtitles_setting="all")
+    scraper._nb_subtitled_talks = 8
+    scraper._nb_talks_without_subtitles = 3
+    # some talks lack theirs: told, and the run goes on
+    scraper.check_subtitles()
+
+
+def test_no_subtitles_at_all_is_a_failure(make_scraper):
+    scraper, _ = make_scraper(topics="science", subtitles_setting="all")
+    scraper._nb_subtitled_talks = 8
+    scraper._nb_talks_without_subtitles = 8
+    with pytest.raises(RuntimeError, match="No subtitles could be had"):
+        scraper.check_subtitles()
+    # too few talks to tell a breakage from bad luck
+    scraper._nb_subtitled_talks = scraper._nb_talks_without_subtitles = 2
+    scraper.check_subtitles()
+
+
+def test_talks_without_their_subtitles_are_counted(make_scraper):
+    scraper, api = make_scraper(topics="science", subtitles_setting="all")
+
+    class Output:
+        def __init__(self):
+            self.paths = []
+
+        def add_file(self, path, **_kwargs):
+            self.paths.append(path)
+
+    def failing(*_args, **_kwargs):
+        raise RuntimeError("TED is not well")
+
+    output = Output()
+    api.get_transcripts = failing
+    assert scraper._add_subtitles(make_talk(subtitles=["en", "fr"]), output) == []
+    # a talk TED has no subtitles for is not one which lacks them
+    assert scraper._add_subtitles(make_talk(subtitles=[]), output) == []
+    assert (scraper._nb_subtitled_talks, scraper._nb_talks_without_subtitles) == (1, 1)
+    assert output.paths == []

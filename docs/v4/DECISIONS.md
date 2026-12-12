@@ -301,3 +301,17 @@ removed when writing.
 Rejected: keeping the WebVTT files as the source and fetching them faster,
 which would mean hammering TED's CDN with requests a browser never makes at
 that rate.
+
+When subtitles cannot be had, a talk does without them, as before. What
+changed with requests for twenty languages at once is what a failure costs,
+so:
+
+- a request which fails is asked again by halves, which finds the one
+  transcript TED chokes on in about ten requests and loses only that one;
+  at most twelve such requests per talk, since asking more of a TED which
+  fails on everything helps nobody;
+- when the side-car of the stream cannot be read, subtitles are kept and
+  not shifted: a few seconds early at worst, rather than none;
+- when every talk TED has subtitles for ends up without any (five talks at
+  least), the run fails: this is TED changing something, and a ZIM without
+  subtitles would not be noticed.

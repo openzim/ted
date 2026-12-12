@@ -25,6 +25,7 @@ from ted2zim.ted.models import Cue
 logger = get_logger()
 
 BLANK_LINES = re.compile(r"\n\s*\n+")
+LINE_ENDS = re.compile(r"\r\n?")
 
 
 def timestamp(milliseconds: int) -> str:
@@ -40,12 +41,12 @@ def cue_text(text: str) -> str:
     """Text of a cue, safe to be written in a WebVTT document"""
 
     # a blank line would end the cue, "-->" would start another one
-    text = BLANK_LINES.sub("\n", text.replace("\r\n", "\n").strip())
+    text = BLANK_LINES.sub("\n", LINE_ENDS.sub("\n", text).strip())
     return text.replace("-->", "->")
 
 
-def to_webvtt(cues: list[Cue], offset: int) -> str:
-    """WebVTT document for the cues of a transcript
+def to_webvtt(cues: list[Cue], offset: int) -> str | None:
+    """WebVTT document for the cues of a transcript, None when it has nothing to show
 
     offset: milliseconds of video before the talk starts
 
@@ -54,6 +55,7 @@ def to_webvtt(cues: list[Cue], offset: int) -> str:
     """
 
     document = ["WEBVTT", ""]
+    nb_cues = 0
     for index, cue in enumerate(cues):
         text = cue_text(cue.text)
         if not text:
@@ -66,8 +68,12 @@ def to_webvtt(cues: list[Cue], offset: int) -> str:
             end = following if following and following > start else start + 3000
         if following is not None and following > start:
             end = min(end, following)
+        if end <= 0:
+            # over before the video starts
+            continue
         document += [f"{timestamp(start)} --> {timestamp(end)}", text, ""]
-    return "\n".join(document)
+        nb_cues += 1
+    return "\n".join(document) if nb_cues else None
 
 
 def fetch_subtitles(
@@ -82,10 +88,8 @@ def fetch_subtitles(
     if not languages:
         return {}
     transcripts = api.get_transcripts(video_id, languages)
-    for language in languages:
-        if language not in transcripts:
-            logger.warning(f"TED has no {language} transcript for talk {video_id}")
     if not transcripts:
+        logger.warning(f"No subtitles for talk {video_id}, in any language")
         return {}
 
     offset = 0
@@ -99,4 +103,11 @@ def fetch_subtitles(
                 f"Could not tell when talk {video_id} starts in its video, its "
                 f"subtitles may be a few seconds early: {exc}"
             )
-    return {language: to_webvtt(cues, offset) for language, cues in transcripts.items()}
+    documents: dict[str, str] = {}
+    for language, cues in transcripts.items():
+        if document := to_webvtt(cues, offset):
+            documents[language] = document
+    missing = [language for language in languages if language not in documents]
+    if missing:
+        logger.warning(f"No {', '.join(missing)} subtitles for talk {video_id}")
+    return documents
