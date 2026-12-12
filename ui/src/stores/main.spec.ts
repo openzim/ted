@@ -85,15 +85,20 @@ describe('main store', () => {
     expect(zim.fetched('titles/')).toEqual(['titles/fr/0'])
   })
 
-  it('does without titles which cannot be fetched, and does not insist', async () => {
+  it('does without titles which cannot be fetched, and asks again next time', async () => {
     const talks = makeTalks(1)
-    const zim = serveZim(talks)
+    talks[0].languages = ['en', 'fr']
+    const zim = serveZim(talks, { titles: { fr: { '0': 'Zéro' } } })
     const store = useMainStore()
     store.config = zim.config
-    await store.fetchTitles('xx', talks)
-    expect(store.titleOf(talks[0], 'xx')).toBe('Talk 0')
-    await store.fetchTitles('xx', talks)
-    expect(zim.fetched('titles/')).toEqual(['titles/xx/0'])
+    zim.failing.add('./titles/fr/0.json')
+    await store.fetchTitles('fr', talks)
+    expect(store.titleOf(talks[0], 'fr')).toBe('Talk 0')
+    // the failure is not taken for a page without titles
+    zim.failing.clear()
+    await store.fetchTitles('fr', talks)
+    expect(store.titleOf(talks[0], 'fr')).toBe('Zéro')
+    expect(zim.fetched('titles/')).toEqual(['titles/fr/0', 'titles/fr/0'])
   })
 
   it('remembers the preferences of the reader', () => {

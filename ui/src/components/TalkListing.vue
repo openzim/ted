@@ -121,6 +121,8 @@ const isEmpty = computed(() => isComplete.value && !talks.value.length)
   font: inherit;
   text-decoration: underline;
   cursor: pointer;
+  /* tall enough for a finger */
+  min-height: 44px;
 }
 
 .talk-listing__language:hover,

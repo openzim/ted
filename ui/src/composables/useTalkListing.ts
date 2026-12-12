@@ -13,6 +13,7 @@ import {
   type Duration,
   type Sort
 } from '@/utils/listing'
+import { listShown, listStarts } from '@/utils/listReady'
 import { ALL_NEWEST, ALL_POPULAR, topicList } from '@/utils/paths'
 
 /** Talks added each time the reader reaches the end of what is shown */
@@ -114,7 +115,13 @@ export function useTalkListing(topic: Ref<string>) {
         async page(index) {
           sorted ??= Promise.all(
             Array.from({ length }, (_, page) => store.fetchListPage(list, page))
-          ).then((pages) => byPopularity(pages.flat()))
+          )
+            .then((pages) => byPopularity(pages.flat()))
+            .catch((error) => {
+              // not kept: asking again must be able to succeed
+              sorted = null
+              throw error
+            })
           const size = store.pageSize
           return (await sorted).slice(index * size, (index + 1) * size)
         }
@@ -205,7 +212,11 @@ export function useTalkListing(topic: Ref<string>) {
       console.error('Failed to load talks:', error)
       hasFailed.value = true
     } finally {
-      if (reading === current) isLoading.value = false
+      if (reading === current) {
+        isLoading.value = false
+        // shown or failed: the router may scroll to where the reader was
+        listShown()
+      }
     }
   }
 
@@ -218,6 +229,7 @@ export function useTalkListing(topic: Ref<string>) {
   }
 
   let isFirstReading = true
+  listStarts()
 
   watch(
     [sourceCount, criteria, () => choices.value.sort, topic],
@@ -254,11 +266,14 @@ export function useTalkListing(topic: Ref<string>) {
 
   onBeforeUnmount(() => {
     reading = null
+    listShown()
   })
 
   /** Adds a batch of talks to the list, if there are more */
   function loadMore() {
-    if (!isComplete.value) showUpTo(talks.value.length + BATCH_SIZE)
+    // after a failure, it is for the reader to ask again: the end of the list
+    // stays in sight, and would ask over and over
+    if (!isComplete.value && !hasFailed.value) showUpTo(talks.value.length + BATCH_SIZE)
   }
 
   /**

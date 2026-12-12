@@ -16,7 +16,7 @@ const props = defineProps<{ slug: string }>()
 
 const { t, locale } = useI18n()
 const store = useMainStore()
-const { talkLanguage, subtitleFor } = usePreferences()
+const { talkLanguage, subtitleFor, wantedLanguages } = usePreferences()
 
 const talk = ref<TalkDetail | null>(null)
 const state = ref<'loading' | 'ready' | 'missing'>('loading')
@@ -44,18 +44,26 @@ watch(
 
 /**
  * Language the talk is presented in: the one the reader lists talks in, if this
- * talk has it, else the language of the interface, else the default language of
+ * talk has it, else a language the reader reads, else the default language of
  * the talk.
  */
 const language = computed(() => {
   if (!talk.value) return null
   const available = Object.keys(talk.value.translations)
   if (talkLanguage.value && available.includes(talkLanguage.value)) return talkLanguage.value
-  return findLocale([locale.value], available) ?? talk.value.defaultLanguage
+  return findLocale(wantedLanguages.value, available) ?? talk.value.defaultLanguage
 })
 
 const translation = computed(() =>
   talk.value && language.value ? talk.value.translations[language.value] : null
+)
+
+// Choosing in the settings the subtitles which were the default ones changes
+// nothing above, yet the reader asks for them: other ones may be showing,
+// chosen with the controls of the player
+watch(
+  () => store.settings.subtitles,
+  () => player.value?.selectSubtitle(defaultSubtitle.value ?? null)
 )
 
 function subtitleIn(code: string | null) {

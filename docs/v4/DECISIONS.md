@@ -177,8 +177,9 @@ title of their talk: the English file, which would otherwise repeat
 
 ## D16 — What a reader chooses lives in the address
 
-Search, language, duration and order are query parameters of the route
-(`#/?q=…&lang=…`). Coming back from a talk restores the list as it was,
+Search, duration and order are query parameters of the route
+(`#/?q=…&duration=…`); the language was one too until it became a setting
+(D28). Coming back from a talk restores the list as it was,
 including how far it had been scrolled: the number of talks shown is kept in
 the entry of the browser's history, so this survives a reload, while any new
 visit of the same address starts from the top. A filtered list can be
@@ -370,7 +371,7 @@ page, for choices which are the same for all talks and already follow the
 language of the reader. They are now in a dialog of settings opened from the
 top bar:
 
-- **Language of talks**: "my language, when talks exist in it" (default),
+- **Language of talks**: "my language" (default: when talks exist in it),
   "all languages", or a language of the ZIM. "My language" is the first
   language of the browser the ZIM has talks in, after the one chosen for the
   interface if any: the interface itself exists in far fewer languages than
@@ -389,3 +390,15 @@ the player remains for a change on the spot. The language filter of lists and
 the per-list language of titles (D17) are replaced by the setting: by
 default a reader sees the talks available in their language, as the legacy
 pages did and as #195 asks.
+
+Three things found when the dialog was reviewed and tried:
+
+- its choices are named shortly ("My language", "Automatic"), what they do
+  being told under the field: long names did not fit small phones and made
+  the dialog look more complicated than it is;
+- a language chosen while reading another ZIM (settings are shared by the
+  ZIMs of a same server) and absent from this one counts as the automatic
+  choice;
+- settings are written on top of what is stored, so that two tabs do not
+  undo each other's choices; a tab does not follow a change made in another
+  one until it is reloaded.

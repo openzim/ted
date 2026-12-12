@@ -155,11 +155,18 @@ test.describe('home page', () => {
 
   test('comes back from a talk to the list as it was', async ({ page }) => {
     await open(page, '/?sort=oldest')
-    await page.locator('.talk-card').first().click()
+    // from the last talk, down the page
+    const last = page.locator('.talk-card').last()
+    await last.scrollIntoViewIfNeeded()
+    const scrolled = await page.evaluate(() => window.scrollY)
+    expect(scrolled).toBeGreaterThan(0)
+    await last.click()
     await expect(page.locator('h1.talk__title')).toBeVisible()
     await page.goBack()
     await expect(page).toHaveURL(/sort=oldest/)
     await expect(page.locator('.talk-card').first()).toBeVisible()
+    // scrolled where the reader was
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrolled)
   })
 })
 

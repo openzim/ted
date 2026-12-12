@@ -69,14 +69,14 @@
 		"close": "Close",
 		"talkLanguage": {
 			"label": "Language of talks",
-			"hint": "Talks available in this language are listed, with their title in it. Talks are presented in it.",
-			"auto": "My language, when talks exist in it",
+			"hint": "Talks available in this language are listed and presented in it. My language: when talks exist in it, all talks otherwise.",
+			"auto": "My language",
 			"all": "All languages"
 		},
 		"subtitles": {
 			"label": "Subtitles",
-			"hint": "A choice made in the player only lasts for the talk being watched.",
-			"auto": "Automatic: when a talk is not in my language",
+			"hint": "Automatic: only when a talk is not in my language. A choice made in the player only lasts for the talk being watched.",
+			"auto": "Automatic",
 			"off": "Off"
 		},
 		"interface": {

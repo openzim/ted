@@ -174,6 +174,17 @@ describe('TalkView', () => {
     expect(wrapper.findComponent({ name: 'TalkPlayer' }).props('defaultSubtitle')).toBe('fr')
   })
 
+  it('shows the subtitles chosen in the settings even when they were the default ones', async () => {
+    const { wrapper, store } = await mountView()
+    const player = wrapper.findComponent({ name: 'TalkPlayer' })
+    // chosen with the controls of the player
+    player.vm.selectSubtitle('fr')
+    // off is what an English reader has by default: the reader asks for it all the same
+    store.saveSettings({ subtitles: 'off' })
+    await flushPromises()
+    expect(player.emitted('subtitle-change')?.pop()).toEqual([null])
+  })
+
   it('has no menu of its own: languages and subtitles are settings', async () => {
     const { wrapper } = await mountView()
     expect(wrapper.find('.v-autocomplete').exists()).toBe(false)
@@ -190,7 +201,9 @@ describe('TalkView', () => {
     expect(player(await mountView(undefined, { talkLanguage: 'fr', subtitles: 'off' }))).toBe(
       undefined
     )
-    expect(player(await mountView(undefined, { subtitles: 'ar' }))).toBe('ar')
+    expect(player(await mountView(undefined, { subtitles: 'fr' }))).toBe('fr')
+    // a language chosen in another ZIM, which this one does not have: automatic
+    expect(player(await mountView(undefined, { subtitles: 'ja' }))).toBeUndefined()
   })
 
   it('offers the transcript in the language read, and plays from where asked', async () => {

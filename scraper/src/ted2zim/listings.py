@@ -76,9 +76,12 @@ class Suggester:
         # rarest topics first: they are the ones which tell talks apart
         for topic in sorted(talk.topics, key=lambda topic: len(self.by_topic[topic])):
             sharing = self.by_topic[topic]
-            if nb_candidates and nb_candidates + len(sharing) > MAX_CANDIDATES:
+            # the talk itself is no candidate: a topic it is alone in must not
+            # stand for the rarest one
+            nb_others = len(sharing) - 1
+            if nb_candidates and nb_candidates + nb_others > MAX_CANDIDATES:
                 break
-            nb_candidates += len(sharing)
+            nb_candidates += nb_others
             weight = 1 / len(sharing)
             for index in sharing:
                 scores[index] += weight

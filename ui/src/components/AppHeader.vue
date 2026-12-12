@@ -43,7 +43,6 @@ function backToTop(name: string) {
       <v-btn
         :icon="mdiCog"
         variant="text"
-        density="comfortable"
         :aria-label="t('settings.title')"
         class="app-header__settings"
         @click="store.isSettingsOpen = true"

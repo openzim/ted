@@ -51,7 +51,7 @@ describe('SettingsDialog', () => {
     const field = wrapper.findAllComponents({ name: 'VAutocomplete' })[0]
     const items = field.props('items') as Item[]
     expect(items.map((item) => item.value)).toEqual(['auto', 'all', 'en', 'fr'])
-    expect(items[0].title).toBe('My language, when talks exist in it')
+    expect(items[0].title).toBe('My language')
     expect(items[3].title).toContain('Français')
     expect(items[3].title).toContain('(1)')
     expect(field.props('modelValue')).toBe('auto')

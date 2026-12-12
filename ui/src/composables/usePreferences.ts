@@ -42,12 +42,15 @@ export function usePreferences() {
   ): string | null {
     const wanted = store.settings.subtitles
     if (wanted === OFF) return null
-    if (wanted !== AUTO) return available.includes(wanted) ? wanted : null
+    // a language this ZIM does not have at all was chosen in another ZIM
+    if (wanted !== AUTO && store.languageCodes.includes(wanted)) {
+      return available.includes(wanted) ? wanted : null
+    }
     // automatic: subtitles are for who does not read the language spoken
     const language = readLanguage ?? findLocale(wantedLanguages.value, available)
     if (!language || language === audioLanguage) return null
     return available.includes(language) ? language : null
   }
 
-  return { talkLanguage, subtitleFor }
+  return { talkLanguage, subtitleFor, wantedLanguages }
 }

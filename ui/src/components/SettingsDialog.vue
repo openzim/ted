@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { mdiClose } from '@mdi/js'
 import { availableLocales, localeName, setLocale } from '@/plugins/i18n'
 import { ALL, AUTO, OFF, useMainStore } from '@/stores/main'
+import { searchable } from '@/utils/listing'
 
 /**
  * Preferences of the reader, which hold for all talks: the language talks are
@@ -24,20 +25,22 @@ function languageItems(withCount: boolean) {
     return {
       value: language.code,
       // readers look for their language under its own name
-      title: withCount ? `${name} (${language.talksCount})` : name
+      title: withCount ? `${name} (${language.talksCount})` : name,
+      // and may type its name in English, or its code
+      search: searchable(`${language.endonym} ${language.name} ${language.code}`)
     }
   })
 }
 
 const talkLanguageItems = computed(() => [
-  { value: AUTO, title: t('settings.talkLanguage.auto') },
-  { value: ALL, title: t('settings.talkLanguage.all') },
+  { value: AUTO, title: t('settings.talkLanguage.auto'), search: '' },
+  { value: ALL, title: t('settings.talkLanguage.all'), search: '' },
   ...languageItems(true)
 ])
 
 const subtitlesItems = computed(() => [
-  { value: AUTO, title: t('settings.subtitles.auto') },
-  { value: OFF, title: t('settings.subtitles.off') },
+  { value: AUTO, title: t('settings.subtitles.auto'), search: '' },
+  { value: OFF, title: t('settings.subtitles.off'), search: '' },
   ...languageItems(false)
 ])
 
@@ -45,6 +48,41 @@ const interfaceItems = computed(() =>
   availableLocales
     .map((code) => ({ value: code, title: localeName(code) }))
     .sort((a, b) => a.title.localeCompare(b.title))
+)
+
+/** Whether an entry of a list of languages is what the reader types */
+function matches(_value: string, query: string, item?: { raw: { title: string; search: string } }) {
+  if (!item) return false
+  const wanted = searchable(query)
+  return searchable(item.raw.title).includes(wanted) || item.raw.search.includes(wanted)
+}
+
+// A language chosen while reading another ZIM may not exist in this one: the
+// setting then works as the automatic one, and is shown as such
+const talkLanguage = computed(() =>
+  talkLanguageItems.value.some((item) => item.value === store.settings.talkLanguage)
+    ? store.settings.talkLanguage
+    : AUTO
+)
+const subtitles = computed(() =>
+  subtitlesItems.value.some((item) => item.value === store.settings.subtitles)
+    ? store.settings.subtitles
+    : AUTO
+)
+
+// Closing the dialog gives the focus back to what opened it
+let opener: HTMLElement | null = null
+watch(
+  () => store.isSettingsOpen,
+  async (isOpen) => {
+    if (isOpen) {
+      opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+      return
+    }
+    await nextTick()
+    if (opener?.isConnected) opener.focus()
+    opener = null
+  }
 )
 
 // What the reader types in a list of languages replaces the choice it holds,
@@ -70,14 +108,18 @@ function chooseInterface(value: string | null) {
 </script>
 
 <template>
-  <v-dialog v-model="store.isSettingsOpen" max-width="520" scrollable>
+  <v-dialog
+    v-model="store.isSettingsOpen"
+    max-width="520"
+    scrollable
+    aria-labelledby="settings-title"
+  >
     <v-card class="settings">
       <header class="settings__header">
-        <h2 class="settings__title">{{ t('settings.title') }}</h2>
+        <h2 id="settings-title" class="settings__title">{{ t('settings.title') }}</h2>
         <v-btn
           :icon="mdiClose"
           variant="text"
-          density="comfortable"
           :aria-label="t('settings.close')"
           @click="store.isSettingsOpen = false"
         />
@@ -85,7 +127,8 @@ function chooseInterface(value: string | null) {
       <div class="settings__body">
         <v-autocomplete
           class="settings__field settings__talk-language"
-          :model-value="store.settings.talkLanguage"
+          :model-value="talkLanguage"
+          :custom-filter="matches"
           :items="talkLanguageItems"
           :label="t('settings.talkLanguage.label')"
           :hint="t('settings.talkLanguage.hint')"
@@ -99,7 +142,8 @@ function chooseInterface(value: string | null) {
         />
         <v-autocomplete
           class="settings__field settings__subtitles"
-          :model-value="store.settings.subtitles"
+          :model-value="subtitles"
+          :custom-filter="matches"
           :items="subtitlesItems"
           :label="t('settings.subtitles.label')"
           :hint="t('settings.subtitles.hint')"

@@ -22,7 +22,8 @@ async function fetchJson<T>(path: string): Promise<T> {
  * What the reader prefers, kept from one visit to the next.
  *
  * talkLanguage: language talks are listed and read in. "auto" follows the
- *   language of the interface when talks exist in it, "all" lists all talks
+ *   language of the reader (the one chosen for the interface, else those of
+ *   the browser) when talks exist in it, "all" lists all talks
  *   under their default title, a code is a language of the ZIM.
  * subtitles: "auto" shows subtitles when a talk is not spoken in the language
  *   it is read in, "off" never does, a code always asks for that language.
@@ -56,7 +57,7 @@ function storedSettings(): Settings {
 // many pages of the interface want them at the same time. They are not part of
 // the state: thousands of talks which never change need not be watched.
 const listPages = new Map<string, Promise<TalkPreview[]>>()
-const titlesPages = new Map<string, Promise<Record<string, string>>>()
+const titlesPages = new Map<string, Promise<Record<string, string> | null>>()
 
 /** Forgets what was fetched: for tests, which each have their own ZIM */
 export function forgetPages() {
@@ -125,13 +126,16 @@ export const useMainStore = defineStore('main', {
             pending = fetchJson<TitlesPage>(titlesPagePath(language, page))
               .then((file) => file.titles)
               .catch((error) => {
-                // talks are then shown with their default title
+                // talks are then shown with their default title; not kept, so
+                // that titles are asked again next time
                 console.error(`Failed to load titles ${key}:`, error)
-                return {}
+                titlesPages.delete(key)
+                return null
               })
             titlesPages.set(key, pending)
           }
           const titles = await pending
+          if (!titles) return
           this.titles[language] ??= {}
           this.titles[language][page] ??= markRaw(titles)
         })
@@ -149,7 +153,8 @@ export const useMainStore = defineStore('main', {
     },
     /** Changes preferences of the reader, and remembers them */
     saveSettings(changes: Partial<Settings>) {
-      this.settings = { ...this.settings, ...changes }
+      // on top of what is stored: another tab may have changed the rest
+      this.settings = { ...storedSettings(), ...changes }
       try {
         window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings))
       } catch {

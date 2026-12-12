@@ -104,7 +104,7 @@ export async function cardTitles(page: Page): Promise<string[]> {
 /** Opens the settings, and gives the field of a setting by its name */
 export async function openSettings(page: Page) {
   await page.getByRole('button', { name: 'Settings' }).click()
-  await expect(page.getByRole('dialog')).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible()
 }
 
 export async function closeSettings(page: Page) {

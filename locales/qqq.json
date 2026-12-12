@@ -69,14 +69,14 @@
 		"close": "Button closing the dialog of settings.",
 		"talkLanguage": {
 			"label": "Label of the setting choosing the language talks are listed and presented in.",
-			"hint": "Explanation shown under the setting of the language of talks.",
-			"auto": "Choice of the language of talks: follow the language of the reader (the one chosen for the interface, else those of the browser) when the ZIM has talks in it. This is the default.",
+			"hint": "Explanation shown under the setting of the language of talks. It also says what the choice \"My language\" does when the ZIM has no talk in the language of the reader. Use the same words as for that choice.",
+			"auto": "Choice of the language of talks: keep it short, it is shown in a narrow field. follow the language of the reader (the one chosen for the interface, else those of the browser) when the ZIM has talks in it. This is the default.",
 			"all": "Choice of the language of talks: list all talks, whatever their language."
 		},
 		"subtitles": {
 			"label": "Label of the setting choosing which subtitles are shown on videos.",
-			"hint": "Explanation shown under the setting of subtitles: the player has its own button to change subtitles, which does not change this setting.",
-			"auto": "Choice of subtitles: show subtitles in the language of talks, only for the talks which are spoken in another language. This is the default.",
+			"hint": "Explanation shown under the setting of subtitles: what the choice \"Automatic\" does (use the same word as for that choice), and that the player has its own button to change subtitles, which does not change this setting.",
+			"auto": "Choice of subtitles: keep it short, it is shown in a narrow field. show subtitles in the language of talks, only for the talks which are spoken in another language. This is the default.",
 			"off": "Choice of subtitles: never show any."
 		},
 		"interface": {
