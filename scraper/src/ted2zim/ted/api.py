@@ -11,9 +11,11 @@ from ted2zim.ted.client import (
     TedApiError,
     TedBlockedError,
     TedClient,
+    TedError,
     TedNotFoundError,
 )
 from ted2zim.ted.models import (
+    Cue,
     HlsMetadata,
     Playlist,
     TopicCount,
@@ -27,6 +29,11 @@ logger = get_logger()
 # about 6 kB, a translation about 1 kB.
 VIDEOS_PER_REQUEST = 25
 TRANSLATIONS_PER_REQUEST = 50
+
+# The transcript of a talk in one language is about 50 kB
+TRANSCRIPTS_PER_REQUEST = 20
+# requests spent, for one talk, on asking again the transcripts of a failed request
+MAX_TRANSCRIPT_RETRIES = 12
 
 # Language in which talks are first asked. TED answers in the talk's own
 # language when it has not been translated to this one.
@@ -184,6 +191,62 @@ class TedApi:
                 if translation.language == language:
                     translations[language] = translation
         return translations
+
+    def get_transcripts(
+        self, video_id: str, languages: Sequence[str]
+    ) -> dict[str, list[Cue]]:
+        """Cues of the transcripts of a talk in the languages TED has them
+
+        A language whose transcript is missing, empty or unreadable is left out.
+        """
+
+        transcripts: dict[str, list[Cue]] = {}
+        pending = [
+            list(batch)
+            for batch in batched(languages, TRANSCRIPTS_PER_REQUEST, strict=False)
+        ]
+        retries_left = MAX_TRANSCRIPT_RETRIES
+        while pending:
+            batch = pending.pop(0)
+            try:
+                data = self._get_raw_transcripts(video_id, batch)
+            except TedBlockedError:
+                raise
+            except TedError as exc:
+                # One transcript TED chokes on must not cost us the others: ask
+                # again by halves, which finds it in few requests. Not forever
+                # though: when TED fails on everything, asking more is no help.
+                if len(batch) == 1 or retries_left < 2:  # noqa: PLR2004
+                    logger.warning(
+                        f"TED fails to give the {', '.join(batch)} transcript(s) of "
+                        f"talk {video_id}: {exc}"
+                    )
+                    continue
+                retries_left -= 2
+                middle = len(batch) // 2
+                pending[:0] = [batch[:middle], batch[middle:]]
+                continue
+            for index, language in enumerate(batch):
+                try:
+                    raw = data.get(f"t{index}") or {}
+                    cues = [
+                        Cue.model_validate(cue)
+                        for paragraph in raw.get("paragraphs") or []
+                        for cue in paragraph.get("cues") or []
+                    ]
+                except (ValidationError, AttributeError, TypeError) as exc:
+                    logger.warning(
+                        f"Unexpected {language} transcript from TED for talk "
+                        f"{video_id}: {exc}"
+                    )
+                    continue
+                if cues:
+                    transcripts[language] = cues
+        return transcripts
+
+    def _get_raw_transcripts(self, video_id: str, languages: Sequence[str]) -> dict:
+        query, variables = queries.transcripts_query(list(languages))
+        return self.client.graphql(query, {"id": str(video_id), **variables})
 
     def get_hls_metadata(self, url: str) -> HlsMetadata:
         return HlsMetadata.model_validate(self.client.get_json(url))

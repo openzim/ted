@@ -853,63 +853,101 @@ def test_blockage_while_fetching_pictures_stops_the_run(make_scraper, tmp_path):
 
 
 class SubtitlesApi(FakeApi):
+    """Answers with the transcripts it is given, by language"""
+
     def __init__(self, texts):
         super().__init__()
         self.texts = texts
 
+    def get_transcripts(self, video_id, languages):  # noqa: ARG002
+        from ted2zim.ted.models import Cue  # noqa: PLC0415
+
+        return {
+            language: [Cue(text=self.texts[language], time=0, end_time=1000)]
+            for language in languages
+            if self.texts.get(language)
+        }
+
     def get_hls_metadata(self, url):  # noqa: ARG002
         from ted2zim.ted.models import HlsMetadata  # noqa: PLC0415
 
-        return HlsMetadata.model_validate(
-            {
-                "subtitles": [
-                    {"code": code, "webvtt": f"https://example.com/{code}.vtt"}
-                    for code in self.texts
-                ]
-            }
-        )
-
-    @property
-    def client(self):
-        return self
-
-    @client.setter
-    def client(self, value):
-        pass
-
-    def get_text(self, url):
-        answer = self.texts[url.rsplit("/", 1)[-1].removesuffix(".vtt")]
-        if isinstance(answer, Exception):
-            raise answer
-        return answer
+        return HlsMetadata.model_validate({"domains": []})
 
 
 def test_add_subtitles(make_scraper, tmp_path):
     scraper, _ = make_scraper(topics="science")
-    scraper.api = SubtitlesApi({"en": "WEBVTT\n\nHello", "fr": "not a subtitle"})  # pyright: ignore[reportAttributeAccessIssue]
+    scraper.api = SubtitlesApi({"en": "Hello", "fr": ""})  # pyright: ignore[reportAttributeAccessIssue]
     folder = tmp_path / "zim"
     talk = make_talk("42", subtitles=["en", "fr", "de"])
     # only what could be had is announced to the interface
     assert scraper._add_subtitles(talk, FolderOutput(folder)) == ["en"]
-    assert (folder / "videos/42/subs/en.vtt").read_text() == "WEBVTT\n\nHello"
+    assert (folder / "videos/42/subs/en.vtt").read_text() == (
+        "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nHello\n"
+    )
     assert not (folder / "videos/42/subs/fr.vtt").exists()
 
 
-def test_add_subtitles_without_any_wanted_or_published(make_scraper, tmp_path):
+def test_add_subtitles_without_any_wanted(make_scraper, tmp_path):
     scraper, _ = make_scraper(topics="science")
     output = FolderOutput(tmp_path / "zim")
     assert scraper._add_subtitles(make_talk(subtitles=[]), output) == []
-    no_stream = make_talk(subtitles=["en"], videoPlayerData={"resources": None})
-    assert scraper._add_subtitles(no_stream, output) == []
+
+
+def test_talk_without_stream_still_gets_subtitles(make_scraper, tmp_path):
+    scraper, _ = make_scraper(topics="science")
+    scraper.api = SubtitlesApi({"en": "Hello"})  # pyright: ignore[reportAttributeAccessIssue]
+    no_stream = make_talk("7", subtitles=["en"], videoPlayerData={"resources": None})
+    assert scraper._add_subtitles(no_stream, FolderOutput(tmp_path / "zim")) == ["en"]
 
 
 def test_add_subtitles_failure_keeps_the_talk(make_scraper, tmp_path):
     scraper, _ = make_scraper(topics="science")
 
     class BrokenApi(FakeApi):
-        def get_hls_metadata(self, url):  # noqa: ARG002
+        def get_transcripts(self, video_id, languages):  # noqa: ARG002
             raise OSError("connection reset")
 
     scraper.api = BrokenApi()  # pyright: ignore[reportAttributeAccessIssue]
     talk = make_talk(subtitles=["en"])
     assert scraper._add_subtitles(talk, FolderOutput(tmp_path / "zim")) == []
+
+
+def test_a_talk_does_without_subtitles_which_cannot_be_had(make_scraper):
+    scraper, _ = make_scraper(topics="science", subtitles_setting="all")
+    scraper._nb_subtitled_talks = 8
+    scraper._nb_talks_without_subtitles = 3
+    # some talks lack theirs: told, and the run goes on
+    scraper.check_subtitles()
+
+
+def test_no_subtitles_at_all_is_a_failure(make_scraper):
+    scraper, _ = make_scraper(topics="science", subtitles_setting="all")
+    scraper._nb_subtitled_talks = 8
+    scraper._nb_talks_without_subtitles = 8
+    with pytest.raises(RuntimeError, match="No subtitles could be had"):
+        scraper.check_subtitles()
+    # too few talks to tell a breakage from bad luck
+    scraper._nb_subtitled_talks = scraper._nb_talks_without_subtitles = 2
+    scraper.check_subtitles()
+
+
+def test_talks_without_their_subtitles_are_counted(make_scraper):
+    scraper, api = make_scraper(topics="science", subtitles_setting="all")
+
+    class Output:
+        def __init__(self):
+            self.paths = []
+
+        def add_file(self, path, **_kwargs):
+            self.paths.append(path)
+
+    def failing(*_args, **_kwargs):
+        raise RuntimeError("TED is not well")
+
+    output = Output()
+    api.get_transcripts = failing
+    assert scraper._add_subtitles(make_talk(subtitles=["en", "fr"]), output) == []
+    # a talk TED has no subtitles for is not one which lacks them
+    assert scraper._add_subtitles(make_talk(subtitles=[]), output) == []
+    assert (scraper._nb_subtitled_talks, scraper._nb_talks_without_subtitles) == (1, 1)
+    assert output.paths == []

@@ -59,10 +59,9 @@ the manifest directly, and we always re-encode anyway per #160), keeps the MP4
 file as a fallback, and keeps YouTube only as a last resort. Rejected: leaving
 it for later, as asked, because the release would not be usable.
 
-Side benefit found on the way: the HLS `metadata.json` lists ready-made WebVTT
-subtitle files, already aligned with the stream (intro included), which
-removes the need to rebuild WebVTT from transcript cues and to compute an
-offset.
+The HLS `metadata.json` also lists ready-made WebVTT subtitle files, aligned
+with the stream. WP2 used them; D26 explains why the scraper went back to
+transcripts.
 
 ## D7 — Work packages re-cut: the scraper is rewritten in one go
 
@@ -277,3 +276,42 @@ The legacy pages shipped webp-hero for browsers without WebP, that is Safari
 before 14. The new interface cannot run there anyway: Vuetify 4 needs CSS
 cascade layers, hence Safari 15.4. The polyfill would be 350 kB in every ZIM
 for browsers which cannot show the page.
+
+## D26 — Subtitles come from transcripts after all
+
+WP2 fetched the WebVTT files TED publishes next to its HLS streams: one
+request per language and per talk. The scale probe (7732 talks, 22 languages
+for the median talk) makes that about 200,000 requests for the whole
+catalogue, ten hours at the pace we keep.
+
+The API gives the transcripts of a talk for as many languages as asked in one
+request. Cues are timed on the talk rather than on its video, which starts
+with TED's intro: they are shifted by the duration of what precedes the talk,
+read from the side-car of the stream (one request per talk). Twenty languages
+are asked per request (about 1 MB), so a talk costs two or three requests
+instead of thirty.
+
+The two sources were compared on the 99 subtitle files of three talks: same
+number of cues, starts identical to the millisecond, texts identical. Ends
+differ in two files where TED's WebVTT lets a cue overlap the next one; ours
+stops at the next cue. TED's files also lose cues whose text holds a blank
+line (it ends the cue in WebVTT); transcripts have them, and blank lines are
+removed when writing.
+
+Rejected: keeping the WebVTT files as the source and fetching them faster,
+which would mean hammering TED's CDN with requests a browser never makes at
+that rate.
+
+When subtitles cannot be had, a talk does without them, as before. What
+changed with requests for twenty languages at once is what a failure costs,
+so:
+
+- a request which fails is asked again by halves, which finds the one
+  transcript TED chokes on in about ten requests and loses only that one;
+  at most twelve such requests per talk, since asking more of a TED which
+  fails on everything helps nobody;
+- when the side-car of the stream cannot be read, subtitles are kept and
+  not shifted: a few seconds early at worst, rather than none;
+- when every talk TED has subtitles for ends up without any (five talks at
+  least), the run fails: this is TED changing something, and a ZIM without
+  subtitles would not be noticed.

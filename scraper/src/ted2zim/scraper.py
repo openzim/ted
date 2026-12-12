@@ -59,6 +59,8 @@ MANDATORY_TAGS = ["_category:ted", "ted", "_videos:yes"]
 # Number of talks failing one after the other at which we stop believing that
 # talks are at fault: TED is then most probably refusing to serve us
 MAX_CONSECUTIVE_FAILURES = 10
+# talks TED has subtitles for, from which all of them lacking theirs means a breakage
+MIN_TALKS_TO_JUDGE_SUBTITLES = 5
 
 # Number of talks whose translations are asked for at the same time. Requests
 # are paced whatever this number, which only hides the latency of TED.
@@ -227,6 +229,10 @@ class Ted2Zim:
         self.failures: dict[str, str] = {}
         self._speaker_photos: dict[str, str] = {}
         self._speaker_photos_lock = threading.Lock()
+        # talks TED has subtitles for, and those among them we got none for
+        self._nb_subtitled_talks = 0
+        self._nb_talks_without_subtitles = 0
+        self._subtitles_lock = threading.Lock()
         self._aborted = threading.Event()
 
     @staticmethod
@@ -585,18 +591,19 @@ class Ted2Zim:
     def _add_subtitles(self, talk: Talk, output: Output) -> list[str]:
         if not talk.subtitle_languages:
             return []
-        if not talk.hls_metadata_url:
-            logger.warning(f"TED publishes no subtitles file for talk {talk.slug}")
-            return []
         try:
             documents = fetch_subtitles(
-                self.api, talk.hls_metadata_url, talk.subtitle_languages
+                self.api, talk.id, talk.hls_metadata_url, talk.subtitle_languages
             )
         except TedBlockedError:
             raise
         except Exception as exc:
             logger.warning(f"Could not get the subtitles of talk {talk.slug}: {exc}")
-            return []
+            documents = {}
+        with self._subtitles_lock:
+            self._nb_subtitled_talks += 1
+            if not documents:
+                self._nb_talks_without_subtitles += 1
         for language, document in documents.items():
             output.add_file(
                 paths.subtitle(talk.id, language),
@@ -604,6 +611,28 @@ class Ted2Zim:
                 mimetype="text/vtt",
             )
         return list(documents)
+
+    def check_subtitles(self):
+        """Fails when subtitles are missing to the point that TED must have changed
+
+        A talk does without its subtitles when they cannot be had. All talks
+        doing without is another matter: a ZIM nobody would notice is broken.
+        """
+
+        expected = self._nb_subtitled_talks
+        missing = self._nb_talks_without_subtitles
+        if not missing:
+            return
+        logger.warning(
+            f"{missing} talk(s) out of the {expected} TED has subtitles for are "
+            "without any in the ZIM"
+        )
+        if expected >= MIN_TALKS_TO_JUDGE_SUBTITLES and missing == expected:
+            raise RuntimeError(
+                f"No subtitles could be had for any of the {expected} talks TED "
+                "has some for: TED probably changed the way it gives them. "
+                "Aborting ZIM creation; use --subtitles none to do without"
+            )
 
     def process_talks(
         self, talks: Sequence[Talk], output: Output
@@ -919,6 +948,7 @@ class Ted2Zim:
                 )
             if not processed:
                 raise RuntimeError("No talk could be fetched, aborting ZIM creation")
+            self.check_subtitles()
 
             self.add_listings(processed, output)
             success = True
