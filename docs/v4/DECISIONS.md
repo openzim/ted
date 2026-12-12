@@ -402,3 +402,14 @@ Three things found when the dialog was reviewed and tried:
 - settings are written on top of what is stored, so that two tabs do not
   undo each other's choices; a tab does not follow a change made in another
   one until it is reloaded.
+
+## D29 — Dark pages follow the system, without a setting
+
+The legacy pages turned dark with `prefers-color-scheme`; the first versions
+of the new interface lost this. It is back the same way: a dark theme, the
+same neutral scale turned over, used when the system of the reader asks for
+dark pages and followed when that changes. No switch of our own, not even in
+the settings (maintainer's call): readers set this once, for everything.
+
+The page is given its background before the interface loads, so that who
+reads in the dark gets no white flash.

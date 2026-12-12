@@ -26,6 +26,25 @@ test.describe('home page', () => {
     expect(await picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
   })
 
+  test('is dark for who reads in the dark, without being asked', async ({ page }) => {
+    const background = () =>
+      page.evaluate(
+        () => getComputedStyle(document.querySelector('.v-application')!).backgroundColor
+      )
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await open(page)
+    await expect(page.locator('.talk-card').first()).toBeVisible()
+    expect(await background()).toBe('rgb(18, 18, 18)')
+    const title = page.locator('.talk-card__title').first()
+    // light text, however the browser writes that colour
+    expect(await title.evaluate((element) => getComputedStyle(element).color)).toMatch(
+      /241, 241, 241|0\.945/
+    )
+    // and follows the system when it changes
+    await page.emulateMedia({ colorScheme: 'light' })
+    await expect.poll(background).toBe('rgb(246, 246, 246)')
+  })
+
   test('fits the screen', async ({ page }) => {
     await open(page)
     await expect(page.locator('.talk-card').first()).toBeVisible()
