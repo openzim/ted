@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="./favicon.png" type="image/png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>TED</title>
+    <style>
+      /* the page before the interface is there: no white flash for who reads in the dark */
+      html {
+        background: #f6f6f6;
+      }
+      @media (prefers-color-scheme: dark) {
+        html {
+          background: #121212;
+          color: #f1f1f1;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <div id="app"></div>
+    <noscript>
+      <p style="font-family: sans-serif; max-width: 40em; margin: 3em auto; padding: 0 1em">
+        This content needs JavaScript, which is not running in your reader.
+      </p>
+    </noscript>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

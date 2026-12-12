@@ -1,0 +1,96 @@
+{
+	"@metadata": {
+		"authors": []
+	},
+	"app": {
+		"loadFailure": "Message shown when the content of the ZIM could not be loaded at all."
+	},
+	"nav": {
+		"label": "Name of the main navigation menu, read by screen readers only.",
+		"talks": "Link of the main menu to the list of all talks.",
+		"topics": "Link of the main menu to the list of all topics."
+	},
+	"notFound": {
+		"title": "Title of the page shown when the requested page does not exist.",
+		"backHome": "Label of the link bringing back to the list of all talks."
+	},
+	"talk": {
+		"notFound": "Title shown instead of a talk when the requested talk is not in the ZIM.",
+		"views": "Number of times a talk has been viewed on ted.com. {count} is an already shortened number such as \"81M\" or \"1.2K\".",
+		"topics": "Title of the list of topics of a talk.",
+		"aboutSpeaker": "Title of the section presenting who gives the talk, for a number of speakers which is not shown. Forms separated by pipes (|), one per plural category of your language, in the order zero, one, two, few, many, other, keeping only the categories your language has: two forms in English (one | other), four in Russian (one | few | many | other), six in Arabic, a single one without any pipe in Japanese or Chinese. Do not use the characters | @ { } for anything else. There is always at least one speaker.",
+		"watchNext": "Title of the list of talks suggested after a talk.",
+		"transcript": {
+			"title": "Title of the section holding the text of what is said in a talk. It is followed by the name of the language of the transcript.",
+			"failed": "Message shown when the transcript of a talk could not be loaded.",
+			"empty": "Message shown when the transcript of a talk holds no text.",
+			"playFrom": "Accessible name of the button, next to each paragraph of a transcript, which plays the video from that paragraph. {time} is a position in the video such as \"4:03\"."
+		}
+	},
+	"listing": {
+		"label": "Accessible name of a list of talks with its search and filters, read by screen readers only.",
+		"all": "Link from the page listing all topics back to the home page, which lists all talks.",
+		"filters": "Accessible name of the form holding the search field and the filters of a list of talks, read by screen readers only.",
+		"search": "Label of the field to search talks by title or speaker.",
+		"none": "Shown in place of the number of talks when a list has none.",
+		"count": "Number of talks in a list, which has at least one. Forms separated by pipes (|), one per plural category of your language, in the order zero, one, two, few, many, other, keeping only the categories your language has: two forms in English (one | other), four in Russian (one | few | many | other), six in Arabic, a single one without any pipe in Japanese or Chinese. Do not use the characters | @ { } for anything else. {n} is the number of talks, already written the way of the language (e.g. \"7,000\").",
+		"empty": "Message shown when no talk matches what the reader searched or filtered on.",
+		"reset": "Button removing all filters of a list of talks.",
+		"showMore": "Button adding more talks at the end of a list.",
+		"sort": {
+			"label": "Label of the menu choosing the order of talks.",
+			"newest": "Order of talks: most recently published first.",
+			"oldest": "Order of talks: first published first.",
+			"popular": "Order of talks: most viewed on ted.com first."
+		},
+		"duration": {
+			"label": "Label of the menu filtering talks on their duration.",
+			"any": "Choice of the duration menu which does not filter talks.",
+			"0-6": "Choice of the duration menu.",
+			"6-12": "Choice of the duration menu.",
+			"12-18": "Choice of the duration menu.",
+			"18plus": "Choice of the duration menu."
+		},
+		"inLanguage": "Reminder, next to the number of talks of a list, that only the talks available in one language are listed. It is a link opening the settings, where this can be changed. {language} is the name of the language, in that language.",
+		"retry": "Button shown after talks failed to load, to try again."
+	},
+	"topics": {
+		"title": "Title of the page listing all topics; also the name of the list of topics on the home page.",
+		"seeAll": "Link from the home page to the page listing all topics.",
+		"all": "Link from the page of a topic back to the page listing all topics.",
+		"none": "Shown in place of the number of topics when there is none.",
+		"count": "Number of topics, at least one. Forms separated by pipes (|), one per plural category of your language, in the order zero, one, two, few, many, other, keeping only the categories your language has: two forms in English (one | other), four in Russian (one | few | many | other), six in Arabic, a single one without any pipe in Japanese or Chinese. Do not use the characters | @ { } for anything else. {n} is the number of topics.",
+		"search": "Label of the field to search topics by name.",
+		"empty": "Message shown when no topic matches what the reader searched.",
+		"notFound": "Title shown when the requested topic is not in the ZIM."
+	},
+	"speaker": {
+		"notFound": "Title of the page shown when the address is the one of a speaker who is not in the ZIM."
+	},
+	"settings": {
+		"title": "Title of the dialog of settings; also the accessible name of the button of the top bar which opens it.",
+		"close": "Button closing the dialog of settings.",
+		"talkLanguage": {
+			"label": "Label of the setting choosing the language talks are listed and presented in.",
+			"hint": "Explanation shown under the setting of the language of talks. It also says what the choice \"My language\" does when the ZIM has no talk in the language of the reader. Use the same words as for that choice.",
+			"auto": "Choice of the language of talks: keep it short, it is shown in a narrow field. follow the language of the reader (the one chosen for the interface, else those of the browser) when the ZIM has talks in it. This is the default.",
+			"all": "Choice of the language of talks: list all talks, whatever their language."
+		},
+		"subtitles": {
+			"label": "Label of the setting choosing which subtitles are shown on videos.",
+			"hint": "Explanation shown under the setting of subtitles: what the choice \"Automatic\" does (use the same word as for that choice), and that the player has its own button to change subtitles, which does not change this setting.",
+			"auto": "Choice of subtitles: keep it short, it is shown in a narrow field. show subtitles in the language of talks, only for the talks which are spoken in another language. This is the default.",
+			"off": "Choice of subtitles: never show any."
+		},
+		"interface": {
+			"label": "Label of the setting choosing the language of the interface. Only shown when the interface exists in several languages."
+		}
+	},
+	"components": {
+		"noData": "Shown in a list of choices when nothing matches what the reader typed.",
+		"clear": "Label, for screen readers, of the button emptying a field. {0} is the label of the field, e.g. \"Search for a talk\".",
+		"close": "Label, for screen readers, of buttons closing something.",
+		"open": "Label, for screen readers, of buttons opening something.",
+		"loading": "Told to screen readers while something is being loaded."
+	}
+}

@@ -1,0 +1,96 @@
+{
+	"@metadata": {
+		"authors": []
+	},
+	"app": {
+		"loadFailure": "This content could not be loaded."
+	},
+	"nav": {
+		"label": "Main",
+		"talks": "Talks",
+		"topics": "Topics"
+	},
+	"notFound": {
+		"title": "Page not found",
+		"backHome": "Back to all talks"
+	},
+	"talk": {
+		"notFound": "This talk could not be found",
+		"views": "{count} views",
+		"topics": "Topics",
+		"aboutSpeaker": "About the speaker | About the speakers",
+		"watchNext": "Watch next",
+		"transcript": {
+			"title": "Transcript",
+			"failed": "The transcript could not be loaded.",
+			"empty": "This transcript is empty.",
+			"playFrom": "Play from {time}"
+		}
+	},
+	"listing": {
+		"label": "Talks",
+		"all": "All talks",
+		"filters": "Search and filter talks",
+		"search": "Search for a talk",
+		"none": "No talk",
+		"count": "{n} talk | {n} talks",
+		"empty": "No talk matches your search.",
+		"reset": "Show all talks",
+		"showMore": "Show more talks",
+		"sort": {
+			"label": "Sort by",
+			"newest": "Newest",
+			"oldest": "Oldest",
+			"popular": "Most viewed"
+		},
+		"duration": {
+			"label": "Duration",
+			"any": "Any duration",
+			"0-6": "Under 6 minutes",
+			"6-12": "6 to 12 minutes",
+			"12-18": "12 to 18 minutes",
+			"18plus": "Over 18 minutes"
+		},
+		"inLanguage": "Talks available in {language}",
+		"retry": "Try again"
+	},
+	"topics": {
+		"title": "Topics",
+		"seeAll": "See all topics",
+		"all": "All topics",
+		"none": "No topic",
+		"count": "{n} topic | {n} topics",
+		"search": "Search for a topic",
+		"empty": "No topic matches your search.",
+		"notFound": "This topic could not be found"
+	},
+	"speaker": {
+		"notFound": "This speaker could not be found"
+	},
+	"settings": {
+		"title": "Settings",
+		"close": "Close",
+		"talkLanguage": {
+			"label": "Language of talks",
+			"hint": "Talks available in this language are listed and presented in it. My language: when talks exist in it, all talks otherwise.",
+			"auto": "My language",
+			"all": "All languages"
+		},
+		"subtitles": {
+			"label": "Subtitles",
+			"hint": "Automatic: only when a talk is not in my language. A choice made in the player only lasts for the talk being watched.",
+			"auto": "Automatic",
+			"off": "Off"
+		},
+		"interface": {
+			"label": "Language of the interface"
+		}
+	},
+	"components": {
+		"noData": "Nothing matches",
+		"clear": "Clear {0}",
+		"close": "Close",
+		"open": "Open",
+		"loading": "Loading…"
+	}
+}
