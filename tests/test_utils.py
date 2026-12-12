@@ -71,6 +71,90 @@ def test_get_all_topics_empty(fake_request_url):
         utils.get_all_topics()
 
 
+@pytest.fixture
+def fake_playlist_pages(monkeypatch):
+    """stub ted2zim.utils.request_url with successive playlist pages
+
+    returns the list of GraphQL variables of each request made
+    """
+
+    def _fake_playlist_pages(*pages):
+        payloads = list(pages)
+        requested = []
+
+        def _request_url(_url, json_data=None, **_kwargs):
+            requested.append(json_data["variables"])  # pyright: ignore
+            return FakeResponse(payloads.pop(0))
+
+        monkeypatch.setattr(utils, "request_url", _request_url)
+        return requested
+
+    return _fake_playlist_pages
+
+
+def playlist_payload(slugs, end_cursor, *, has_next_page=False):
+    return {
+        "data": {
+            "playlist": {
+                "title": "How does my brain work?",
+                "description": "How exactly does the brain create inspired inventions?",
+                "videos": {
+                    "pageInfo": {
+                        "hasNextPage": has_next_page,
+                        "endCursor": end_cursor,
+                    },
+                    "nodes": [{"slug": slug} for slug in slugs],
+                },
+            }
+        }
+    }
+
+
+def test_get_playlist(fake_playlist_pages):
+    requested = fake_playlist_pages(
+        playlist_payload(["paul_bloom_the_origins_of_pleasure"], "1")
+    )
+    assert utils.get_playlist(1) == (
+        "How does my brain work?",
+        "How exactly does the brain create inspired inventions?",
+        ["paul_bloom_the_origins_of_pleasure"],
+    )
+    assert requested == [{"id": "1", "first": 50, "after": None}]
+
+
+def test_get_playlist_paginates(fake_playlist_pages):
+    # the playlist page itself only lists the first 50 talks of a playlist
+    requested = fake_playlist_pages(
+        playlist_payload(["talk_a", "talk_b"], "2", has_next_page=True),
+        playlist_payload(["talk_c"], "3"),
+    )
+    _, _, slugs = utils.get_playlist(700)
+    assert slugs == ["talk_a", "talk_b", "talk_c"]
+    assert [variables["after"] for variables in requested] == [None, "2"]
+
+
+def test_get_playlist_stops_on_empty_page(fake_playlist_pages):
+    requested = fake_playlist_pages(
+        playlist_payload(["talk_a"], "1", has_next_page=True),
+        playlist_payload([], None, has_next_page=True),
+    )
+    _, _, slugs = utils.get_playlist(700)
+    assert slugs == ["talk_a"]
+    assert len(requested) == 2
+
+
+def test_get_playlist_does_not_exist(fake_playlist_pages):
+    fake_playlist_pages({"data": {"playlist": None}})
+    with pytest.raises(ValueError, match="does not exist"):
+        utils.get_playlist(9999999)
+
+
+def test_get_playlist_errors(fake_playlist_pages):
+    fake_playlist_pages({"errors": [{"message": "Cannot query field"}], "data": None})
+    with pytest.raises(ValueError, match="returned error"):
+        utils.get_playlist(1)
+
+
 @pytest.mark.parametrize(
     "seconds,expected",
     [

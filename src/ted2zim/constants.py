@@ -80,6 +80,32 @@ query TalkIndexTopics {
 }
 """
 
+# GraphQL operation returning a playlist with its talks, in playlist order, as
+# rendered on https://www.ted.com/playlists/<id>. Only the talk slug is of interest
+# to us, all other details are fetched from the talk page itself.
+PLAYLIST_QUERY_NAME = "PlaylistTalks"
+
+PLAYLIST_QUERY = """\
+query PlaylistTalks($id: ID!, $first: Int!, $after: String) {
+  playlist(id: $id) {
+    title
+    description
+    videos(first: $first, after: $after) {
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      nodes {
+        slug
+      }
+    }
+  }
+}
+"""
+
+# server-side maximum, larger values are silently capped to this one
+PLAYLIST_TALKS_PER_PAGE = 50
+
 MATCHING = "matching"
 ALL = "all"
 NONE = "none"

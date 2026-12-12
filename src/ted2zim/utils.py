@@ -8,8 +8,10 @@ from http import HTTPStatus
 import requests
 
 from ted2zim.constants import (
-    BASE_URL,
     GRAPHQL_URL,
+    PLAYLIST_QUERY,
+    PLAYLIST_QUERY_NAME,
+    PLAYLIST_TALKS_PER_PAGE,
     PROGRESS_LOG_INTERVAL,
     REQUESTS_TIMEOUT,
     TOPICS_QUERY,
@@ -35,8 +37,6 @@ def request_url(url, json_data=None, *, raise_for_status: bool = True):
     - a pause of 1 sec is done before every request (including first one)
     """
 
-    if url == f"{BASE_URL}playlists/57":
-        url = f"{BASE_URL}playlists/57/björk_6_talks_that_are_music"
     max_attempts, attempt = 5, 1
     while True:
         req = None
@@ -96,6 +96,36 @@ def get_all_topics():
     # successive runs process them in a predictable order. Values are used
     # as-is since they are matched verbatim by the search API.
     return sorted(topic["value"] for topic in topics)
+
+
+def get_playlist(playlist_id):
+    """title, description and talk slugs, in playlist order, of a TED playlist"""
+
+    slugs = []
+    cursor = None
+    while True:
+        result_json = request_url(
+            GRAPHQL_URL,
+            {
+                "operationName": PLAYLIST_QUERY_NAME,
+                "query": PLAYLIST_QUERY,
+                "variables": {
+                    "id": str(playlist_id),
+                    "first": PLAYLIST_TALKS_PER_PAGE,
+                    "after": cursor,
+                },
+            },
+        ).json()
+        if errors := result_json.get("errors"):
+            raise ValueError(f"TED playlist {playlist_id} returned error(s): {errors}")
+        playlist = result_json["data"]["playlist"]
+        if playlist is None:
+            raise ValueError(f"TED playlist {playlist_id} does not exist")
+        videos = playlist["videos"]
+        slugs += [node["slug"] for node in videos["nodes"]]
+        if not videos["pageInfo"]["hasNextPage"] or not videos["nodes"]:
+            return playlist["title"], playlist["description"], slugs
+        cursor = videos["pageInfo"]["endCursor"]
 
 
 def format_duration(seconds):
