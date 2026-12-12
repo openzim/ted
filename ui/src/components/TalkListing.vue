@@ -3,13 +3,21 @@ import { computed, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import TalkFilters from '@/components/TalkFilters.vue'
 import TalkGrid from '@/components/TalkGrid.vue'
-import { useTalkListing } from '@/composables/useTalkListing'
+import { useTalkListing, type ListScope } from '@/composables/useTalkListing'
 import { useMainStore } from '@/stores/main'
+import { speakerList, topicList } from '@/utils/paths'
 
-const props = defineProps<{
-  /** slug of the topic talks are restricted to, if any */
-  topic?: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    /** slug of the topic talks are restricted to, if any */
+    topic?: string
+    /** speaker talks are restricted to, if any */
+    speaker?: { slug: string; talksCount: number }
+    /** whether the reader may search, filter and sort: of little use for a few talks */
+    filters?: boolean
+  }>(),
+  { topic: undefined, speaker: undefined, filters: true }
+)
 
 const emit = defineEmits<{
   /** The reader wants to change the language talks are listed in */
@@ -31,7 +39,18 @@ const {
   hasChoices,
   loadMore,
   retry
-} = useTalkListing(toRef(() => props.topic ?? ''))
+} = useTalkListing(
+  toRef((): ListScope | null => {
+    if (props.speaker) {
+      return { list: speakerList(props.speaker.slug), count: props.speaker.talksCount }
+    }
+    if (!props.topic) return null
+    // the number of talks of a topic comes with topics
+    const count =
+      store.topics === null ? null : (store.topicsBySlug.get(props.topic)?.talksCount ?? 0)
+    return { list: topicList(props.topic), count }
+  })
+)
 
 /** Number of talks, written the way of the reader's language (7,000 or 7 000) */
 const count = computed(() => {
@@ -54,7 +73,7 @@ const isEmpty = computed(() => isComplete.value && !talks.value.length)
 
 <template>
   <section class="talk-listing" :aria-busy="isLoading" :aria-label="t('listing.label')">
-    <TalkFilters :choices="choices" @choose="choose" />
+    <TalkFilters v-if="filters" :choices="choices" @choose="choose" />
 
     <p class="talk-listing__status">
       <span class="talk-listing__count" aria-live="polite">

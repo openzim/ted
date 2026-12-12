@@ -64,6 +64,9 @@
 		"empty": "Message shown when no topic matches what the reader searched.",
 		"notFound": "Title shown when the requested topic is not in the ZIM."
 	},
+	"speaker": {
+		"notFound": "Title of the page shown when the address is the one of a speaker who is not in the ZIM."
+	},
 	"settings": {
 		"title": "Title of the dialog of settings; also the accessible name of the button of the top bar which opens it.",
 		"close": "Button closing the dialog of settings.",

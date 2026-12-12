@@ -64,6 +64,9 @@
 		"empty": "No topic matches your search.",
 		"notFound": "This topic could not be found"
 	},
+	"speaker": {
+		"notFound": "This speaker could not be found"
+	},
 	"settings": {
 		"title": "Settings",
 		"close": "Close",

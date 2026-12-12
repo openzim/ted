@@ -16,6 +16,16 @@ export function topicList(slug: string): string {
   return `lists/topics/${slug}`
 }
 
+/** Set of pages listing the talks of a speaker, most recent first */
+export function speakerList(slug: string): string {
+  return `lists/speakers/${slug}`
+}
+
+/** Who a speaker is, and how many talks they have */
+export function speakerPath(slug: string): string {
+  return `./speakers/${slug}.json`
+}
+
 export function listPagePath(list: string, page: number): string {
   return `./${list}/${page}.json`
 }

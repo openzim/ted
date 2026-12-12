@@ -108,10 +108,17 @@ export interface TitlesPage {
 }
 
 export interface SpeakerInfo {
+  /** what the files of the speaker are named after, empty when they have no page */
+  slug: string
   name: string
   description: string
   bio: string
   photoPath: string | null
+}
+
+/** speakers/<slug>.json; their talks are the list lists/speakers/<slug> */
+export interface SpeakerPage extends SpeakerInfo {
+  talksCount: number
 }
 
 export interface SubtitleInfo {

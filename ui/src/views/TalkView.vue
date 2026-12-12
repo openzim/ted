@@ -186,7 +186,16 @@ onBeforeUnmount(() => {
               class="talk__speaker-photo"
             />
             <div>
-              <div class="talk__speaker-name">{{ speaker.name }}</div>
+              <div class="talk__speaker-name">
+                <!-- to the page of the speaker, which lists their talks -->
+                <RouterLink
+                  v-if="speaker.slug"
+                  :to="{ name: 'speaker', params: { slug: speaker.slug } }"
+                >
+                  {{ speaker.name }}
+                </RouterLink>
+                <template v-else>{{ speaker.name }}</template>
+              </div>
               <div class="talk__speaker-role">{{ speaker.description }}</div>
               <p v-if="speaker.bio" class="talk__speaker-bio">{{ speaker.bio }}</p>
             </div>
@@ -291,6 +300,10 @@ onBeforeUnmount(() => {
 
 .talk__speaker-name {
   font-weight: 700;
+}
+
+.talk__speaker-name a {
+  color: inherit;
 }
 
 .talk__speaker-role {
