@@ -36,7 +36,7 @@ const dark: ThemeDefinition = {
     surface: '#1E1E1E',
     'on-background': '#F1F1F1',
     'on-surface': '#F1F1F1',
-    // secondary text: 7.9:1 against the background
+    // secondary text: 8.2:1 against the background
     muted: '#ABABAB',
     placeholder: '#2C2C2C'
   }
