@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findLocale, isRtl, localeName, matchLocale, pluralForm } from './i18n'
+import { findLocale, i18n, isRtl, localeName, matchLocale, pluralForm, withVuetify } from './i18n'
 
 describe('matchLocale', () => {
   const available = ['en', 'fr', 'hi', 'pt-br', 'zh-hans']
@@ -48,42 +48,116 @@ describe('findLocale', () => {
 })
 
 describe('pluralForm', () => {
-  // none | one | several
-  it('picks among the three forms of English', () => {
-    expect([0, 1, 2, 5, 100].map((count) => pluralForm('en', count, 3))).toEqual([0, 1, 2, 2, 2])
+  /** The form used for each count, by the name its category has in the message */
+  function forms(locale: string, counts: number[], names: string[]): string[] {
+    return counts.map((count) => names[pluralForm(locale, count, names.length)])
+  }
+
+  it('picks between the two forms of English', () => {
+    expect(forms('en', [0, 1, 2, 100], ['one', 'other'])).toEqual([
+      'other',
+      'one',
+      'other',
+      'other'
+    ])
   })
 
-  it('counts zero as one in French, when there is no form for none', () => {
-    expect([0, 1, 2].map((count) => pluralForm('fr', count, 2))).toEqual([0, 0, 1])
-    expect([0, 1, 2].map((count) => pluralForm('en', count, 2))).toEqual([1, 0, 1])
+  it('counts zero as one in French', () => {
+    expect(forms('fr', [0, 1, 2], ['one', 'other'])).toEqual(['one', 'one', 'other'])
   })
 
-  // none | one | few | many | other
   it('picks among the forms of Russian', () => {
-    expect([0, 1, 3, 5, 21, 22, 25].map((count) => pluralForm('ru', count, 5))).toEqual([
-      0, 1, 2, 3, 1, 2, 3
+    expect(forms('ru', [1, 2, 5, 11, 21, 22, 25, 100], ['one', 'few', 'many', 'other'])).toEqual([
+      'one',
+      'few',
+      'many',
+      'many',
+      'one',
+      'few',
+      'many',
+      'many'
     ])
   })
 
-  // none | one | two | few | many | other
-  it('picks among the forms of Arabic', () => {
-    expect([0, 1, 2, 5, 11, 100].map((count) => pluralForm('ar', count, 6))).toEqual([
-      0, 1, 2, 3, 4, 5
+  it('picks among the forms of Arabic, which has one for zero', () => {
+    expect(
+      forms('ar', [0, 1, 2, 5, 11, 100], ['zero', 'one', 'two', 'few', 'many', 'other'])
+    ).toEqual(['zero', 'one', 'two', 'few', 'many', 'other'])
+  })
+
+  it('picks among the forms of Latvian, where "zero" is not only zero', () => {
+    expect(forms('lv', [0, 1, 2, 10, 21, 30], ['zero', 'one', 'other'])).toEqual([
+      'zero',
+      'one',
+      'other',
+      'zero',
+      'one',
+      'zero'
     ])
   })
 
-  it('has a single form in Japanese', () => {
-    expect([1, 2, 100].map((count) => pluralForm('ja', count, 2))).toEqual([0, 0, 0])
+  it('has a single form in Japanese, which shows every count', () => {
+    expect(forms('ja', [1, 2, 100], ['other'])).toEqual(['other', 'other', 'other'])
   })
 
-  it('makes do with a translation which lacks forms', () => {
-    // translated with the three forms of English: the last one stands for the rest
-    expect([1, 3, 5].map((count) => pluralForm('ru', count, 3))).toEqual([1, 2, 2])
+  it('agrees with the browser for every count, in languages of all kinds', () => {
+    for (const locale of [
+      'en',
+      'fr',
+      'ru',
+      'pl',
+      'ar',
+      'he',
+      'cs',
+      'lt',
+      'lv',
+      'ro',
+      'ga',
+      'cy',
+      'ja'
+    ]) {
+      const rules = new Intl.PluralRules(locale)
+      const names = ['zero', 'one', 'two', 'few', 'many', 'other'].filter((name) =>
+        rules.resolvedOptions().pluralCategories.includes(name as Intl.LDMLPluralRule)
+      )
+      for (let count = 0; count <= 1000; count++) {
+        expect(names[pluralForm(locale, count, names.length)], `${count} in ${locale}`).toBe(
+          rules.select(count)
+        )
+      }
+    }
+  })
+
+  it('takes two forms as singular and plural when the language has other forms', () => {
+    // what translators write when they follow English
+    expect(forms('ru', [1, 2, 5, 21], ['singular', 'plural'])).toEqual([
+      'singular',
+      'plural',
+      'plural',
+      'singular'
+    ])
+    // nothing is one in Japanese: the form with the count
+    expect(forms('ja', [1, 2], ['singular', 'plural'])).toEqual(['plural', 'plural'])
+  })
+
+  it('makes do with a translation which has not the forms of its language', () => {
+    // one form is used for every count
+    expect(forms('ru', [1, 3, 5], ['only'])).toEqual(['only', 'only', 'only'])
+    // a form too many, as when the translator knows a category the browser does not
+    expect(forms('en', [1, 2], ['one', 'many', 'other'])).toEqual(['one', 'other'])
+    // forms lacking: the last one stands for the rest
+    expect(forms('ar', [1, 2, 5, 100], ['zero', 'one', 'other'])).toEqual([
+      'one',
+      'other',
+      'other',
+      'other'
+    ])
   })
 
   it('counts as English does in a language the browser does not know', () => {
-    expect(pluralForm('not a locale', 1, 3)).toBe(1)
-    expect(pluralForm('not a locale', 2, 3)).toBe(2)
+    for (const locale of ['not a locale', 'roa-tara', 'map-bms']) {
+      expect(forms(locale, [0, 1, 2], ['one', 'other'])).toEqual(['other', 'one', 'other'])
+    }
   })
 })
 
@@ -110,5 +184,28 @@ describe('isRtl', () => {
     expect(isRtl('ku-arab')).toBe(true)
     expect(isRtl('ks-deva')).toBe(false)
     expect(isRtl('ku-latn')).toBe(false)
+  })
+})
+
+describe("messages of Vuetify's own components", () => {
+  it('are those of our files in English, next to all those Vuetify has', () => {
+    expect(i18n.global.t('$vuetify.noDataText')).toBe('Nothing matches')
+    expect(i18n.global.t('$vuetify.input.clear', ['Search'])).toBe('Clear Search')
+    // not one of ours
+    expect(i18n.global.t('$vuetify.badge')).toBe('Badge')
+  })
+
+  it('come with a translation, and fall back on English where it has none', () => {
+    i18n.global.setLocaleMessage(
+      'fr',
+      withVuetify({ components: { noData: 'Rien ne correspond' } } as never)
+    )
+    i18n.global.locale.value = 'fr'
+    try {
+      expect(i18n.global.t('$vuetify.noDataText')).toBe('Rien ne correspond')
+      expect(i18n.global.t('$vuetify.input.clear', ['Recherche'])).toBe('Clear Recherche')
+    } finally {
+      i18n.global.locale.value = 'en'
+    }
   })
 })

@@ -28,7 +28,9 @@ const topics = computed(() => {
     <header class="page__header">
       <h1 class="page__title">{{ t('topics.title') }}</h1>
       <p class="page__lead" aria-live="polite">
-        {{ t('topics.count', { n: topics.length }, topics.length) }}
+        {{
+          topics.length ? t('topics.count', { n: topics.length }, topics.length) : t('topics.none')
+        }}
       </p>
     </header>
 

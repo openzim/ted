@@ -34,11 +34,16 @@ at and how.
   never removed: after 1200 cards, coming back to the list takes about 3 s on
   a slow phone. Readers who scroll that far without searching are assumed
   rare; a windowed list would be the answer.
-- **Translations.** The interface only exists in English: the menu of
-  languages, the loading of another language, right-to-left layout and plural
-  forms are covered by unit tests, and were looked at in a browser with a
-  temporary Arabic file during a review, but no real translation exists yet.
-  The project has to be registered on translatewiki.net.
+- **Translations.** English is the only language of the interface: the
+  project has to be registered on translatewiki.net. Plural forms are checked
+  against the browser's own rules for thirteen languages and counts up to
+  1000, and the machinery (detection, choice, right-to-left, fallback on
+  English) was tried in a browser with made-up French, Russian, Arabic and
+  Japanese files during a review, but no real translation has gone through
+  it. Known limits: every language file is offered however little of it is
+  translated; a few codes of translatewiki (`map-bms`, `zh-yue`…) are shown
+  as codes, for want of a name the browser knows; choosing two languages in
+  a row quickly may end on the first one if it loads last.
 - **Real devices.** Timings on slow phones are Chromium with a slowed down
   processor, not phones.
 - **Fallback player on real devices.** Forced in Chromium, the ogv.js path
