@@ -33,6 +33,13 @@ describe('TopicsView', () => {
     expect(wrapper.text()).toContain('4 topics')
   })
 
+  it('leads back to all talks', async () => {
+    const wrapper = await mountView(TopicsView)
+    const back = wrapper.find('a.page__back')
+    expect(back.text()).toBe('All talks')
+    expect(back.attributes('href')).toBe('/')
+  })
+
   it('links to the page of each topic, whatever its slug holds', async () => {
     const wrapper = await mountView(TopicsView)
     const links = wrapper.findAll('.topic-pill').map((pill) => pill.attributes('href'))
@@ -56,7 +63,7 @@ describe('TopicView', () => {
     const wrapper = await mountView(TopicView, { slug: 'global+issues' })
     expect(wrapper.find('h1').text()).toBe('Global issues')
     expect(wrapper.findAll('.talk-card')).toHaveLength(1)
-    expect(wrapper.find('.topic__back').attributes('href')).toBe('/topics')
+    expect(wrapper.find('.page__back').attributes('href')).toBe('/topics')
   })
 
   it('says so when the topic is not in the ZIM', async () => {

@@ -29,6 +29,7 @@
 	},
 	"listing": {
 		"label": "Talks",
+		"all": "All talks",
 		"filters": "Search and filter talks",
 		"search": "Search for a talk",
 		"none": "No talk",

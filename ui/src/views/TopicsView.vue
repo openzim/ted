@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { mdiMagnify } from '@mdi/js'
+import { mdiArrowLeft, mdiMagnify } from '@mdi/js'
 import TopicPills from '@/components/TopicPills.vue'
 import { useMainStore } from '@/stores/main'
 import { makeCollator, searchable } from '@/utils/listing'
@@ -25,6 +25,12 @@ const topics = computed(() => {
 
 <template>
   <v-container class="page">
+    <!-- as pages of topics lead back here, this one leads back to all talks -->
+    <RouterLink :to="{ name: 'home' }" class="page__back">
+      <v-icon :icon="mdiArrowLeft" size="small" />
+      {{ t('listing.all') }}
+    </RouterLink>
+
     <header class="page__header">
       <h1 class="page__title">{{ t('topics.title') }}</h1>
       <p class="page__lead" aria-live="polite">

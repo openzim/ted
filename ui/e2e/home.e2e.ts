@@ -182,6 +182,10 @@ test.describe('topics', () => {
   test('are all listed, and can be searched', async ({ page }) => {
     await open(page, '/topics')
     await expect(page.locator('h1')).toHaveText('Topics')
+    // a way back to all talks, as pages of topics have one to all topics
+    await page.getByRole('link', { name: 'All talks' }).click()
+    await expect(page.locator('.talk-card').first()).toBeVisible()
+    await page.goBack()
     expect(await page.locator('.topic-pill').count()).toBeGreaterThanOrEqual(10)
     await page.getByRole('searchbox').fill('hinduism')
     await expect(page.locator('.topic-pill')).toHaveCount(1)

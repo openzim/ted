@@ -17,8 +17,8 @@ const isUnknown = computed(() => store.topics !== null && topic.value === null)
 
 <template>
   <v-container class="page">
-    <RouterLink v-if="!isUnknown" :to="{ name: 'topics' }" class="topic__back">
-      <v-icon :icon="mdiArrowLeft" size="small" class="topic__back-icon" />
+    <RouterLink v-if="!isUnknown" :to="{ name: 'topics' }" class="page__back">
+      <v-icon :icon="mdiArrowLeft" size="small" />
       {{ t('topics.all') }}
     </RouterLink>
 
@@ -35,24 +35,3 @@ const isUnknown = computed(() => store.topics !== null && topic.value === null)
     </template>
   </v-container>
 </template>
-
-<style scoped>
-.topic__back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: inherit;
-  font-size: 0.875rem;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.topic__back:hover {
-  text-decoration: underline;
-}
-
-/* the arrow points the other way in right-to-left languages */
-[dir='rtl'] .topic__back-icon {
-  transform: scaleX(-1);
-}
-</style>

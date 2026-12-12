@@ -29,6 +29,7 @@
 	},
 	"listing": {
 		"label": "Accessible name of a list of talks with its search and filters, read by screen readers only.",
+		"all": "Link from the page listing all topics back to the home page, which lists all talks.",
 		"filters": "Accessible name of the form holding the search field and the filters of a list of talks, read by screen readers only.",
 		"search": "Label of the field to search talks by title or speaker.",
 		"none": "Shown in place of the number of talks when a list has none.",

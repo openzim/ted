@@ -22,6 +22,26 @@ body {
   padding-block: 32px 64px;
 }
 
+/* way back to the page above, at the top of a page */
+.page__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.page__back:hover {
+  text-decoration: underline;
+}
+
+/* its arrow points the other way in right-to-left languages */
+[dir='rtl'] .page__back .v-icon {
+  transform: scaleX(-1);
+}
+
 .page__header {
   margin-bottom: 32px;
   text-align: center;
