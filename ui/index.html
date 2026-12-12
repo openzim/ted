@@ -4,7 +4,20 @@
     <meta charset="UTF-8" />
     <link rel="icon" href="./favicon.png" type="image/png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
     <title>TED</title>
+    <style>
+      /* the page before the interface is there: no white flash for who reads in the dark */
+      html {
+        background: #f6f6f6;
+      }
+      @media (prefers-color-scheme: dark) {
+        html {
+          background: #121212;
+          color: #f1f1f1;
+        }
+      }
+    </style>
   </head>
 
   <body>

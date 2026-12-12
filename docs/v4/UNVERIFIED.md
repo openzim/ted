@@ -100,3 +100,7 @@ at and how.
   (one transcript failing in a request for twenty, timeouts, unexpected
   shapes) could not be provoked against the live API: the handling of each is
   covered by unit tests on made-up answers only.
+- **Dark pages in readers with a night mode of their own.** Some readers
+  (kiwix-android, kiwix-js) darken pages by inverting their colours: a page
+  already dark may come out light there. Dark pages were only looked at in
+  Chromium, where every text was measured against its background.

@@ -22,6 +22,13 @@ body {
   padding-block: 32px 64px;
 }
 
+/* Menus lie on dialogs and cards: in the dark, where shadows do not show, they
+   are told apart by a lighter surface */
+.v-theme--dark.v-overlay .v-list,
+.v-theme--dark .v-overlay__content > .v-list {
+  background: #2a2a2a;
+}
+
 /* way back to the page above, at the top of a page */
 .page__back {
   display: inline-flex;

@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **BREAKING** ZIMs embed a Vue.js application reading JSON files, instead of one HTML page per talk: paths of talk pages change (`index.html#/talks/<slug>`), paths of subtitles change (`videos/<id>/subs/<language>.vtt`)
+- The new interface turns dark when the system of the reader asks for it, as the former pages did
 - Repository is split in a Python scraper (`scraper/`) and a Vue.js user interface (`ui/`), like other openZIM scrapers
 - Talks are fetched through TED's GraphQL API instead of its HTML pages: all languages of a talk come in one request instead of one page per language, and arbitrary delays between requests are gone. Listing the talks of a ZIM takes seconds instead of minutes to hours (#71)
 - Subtitles of all languages of a talk are fetched in a couple of requests, instead of one request and a second and a half of pause per language. A run fails rather than making a ZIM in which no talk has the subtitles TED has for it
