@@ -31,6 +31,13 @@ async function mountPlayer(props: Record<string, unknown> = {}) {
   return wrapper
 }
 
+/** The part of the skin of the player which tells whether its controls show */
+function skinContainer(wrapper: Awaited<ReturnType<typeof mountPlayer>>): Element {
+  const container = wrapper.find('video-skin').element.shadowRoot?.querySelector('media-container')
+  if (!container) throw new Error('the skin of the player has no container anymore')
+  return container
+}
+
 describe('TalkPlayer', () => {
   beforeEach(() => {
     vi.mocked(canPlayNatively).mockReset().mockReturnValue(true)
@@ -133,6 +140,52 @@ describe('TalkPlayer', () => {
     await flushPromises()
     expect(tracks.showing).toEqual(['ar'])
     expect(wrapper.emitted('subtitle-change')).toBeUndefined()
+  })
+
+  it('moves subtitles up, clear of the controls of the player', async () => {
+    const wrapper = await mountPlayer()
+    skinContainer(wrapper).setAttribute('data-controls-visible', '')
+    const tracks = tracksOf(wrapper.find('video').element)
+    const arabic = tracks.tracks.find((track) => track.language === 'ar')!
+    const english = tracks.tracks.find((track) => track.language === 'en')!
+    const cuesOf = (track: object) => (track as { cues: { line: number | string }[] }).cues
+    Object.assign(arabic, { cues: [{ line: 'auto' }, { line: 'auto' }] })
+    Object.assign(english, { cues: [{ line: 'auto' }] })
+
+    wrapper.vm.selectSubtitle('ar')
+    // jsdom has no layout: the height of a common video is assumed, 360 pixels
+    expect(cuesOf(arabic).map((cue) => cue.line)).toEqual([-5, -5])
+    // only what is shown
+    expect(cuesOf(english)[0].line).toBe('auto')
+
+    // subtitles chosen with the controls of the player, or loaded later
+    tracks.show('en')
+    expect(cuesOf(english)[0].line).toBe(-5)
+    cuesOf(english).push({ line: 'auto' })
+    await wrapper.find('track[srclang="en"]').trigger('load')
+    expect(cuesOf(english)[1].line).toBe(-5)
+  })
+
+  it('lets subtitles down when the controls of the player hide', async () => {
+    const wrapper = await mountPlayer()
+    const container = skinContainer(wrapper)
+    container.setAttribute('data-controls-visible', '')
+
+    const tracks = tracksOf(wrapper.find('video').element)
+    const cue = { line: 'auto' as number | string }
+    Object.assign(
+      tracks.tracks.find((track) => track.language === 'en')!,
+      { cues: [cue] }
+    )
+    wrapper.vm.selectSubtitle('en')
+    expect(cue.line).toBe(-5)
+
+    container.removeAttribute('data-controls-visible')
+    await flushPromises()
+    expect(cue.line).toBe(-3)
+    container.setAttribute('data-controls-visible', '')
+    await flushPromises()
+    expect(cue.line).toBe(-5)
   })
 
   it('lets the page choose subtitles, and only these are shown', async () => {

@@ -61,11 +61,15 @@ at and how.
 - **Texts of the player's own controls** ("Captions", "Settings"…) are
   Video.js's, in English: its locale registry is not wired to the interface
   language.
-- **Subtitles above the controls outside Chromium.** Subtitles drawn by the
-  browser are lifted above the controls of the player with a WebKit/Blink
-  pseudo-element, checked in Chromium. Firefox has no such handle: there, a
-  subtitle is covered by the controls while these show (paused, or pointer
-  over the video). Safari has not been tried.
+- **Subtitles above the controls outside Chromium.** Subtitles are moved up
+  while the controls of the player show, and back down when they hide, by
+  telling each cue the line to sit on: a standard which Firefox and Safari
+  implement, but only Chromium was tried. How many lines it takes is computed
+  from the height Chromium gives to a line; a browser with taller lines puts
+  subtitles somewhat higher than needed. The player skin does not document
+  how it tells that its controls show (an attribute of its inner container):
+  if an update of Video.js changes it, subtitles stay up, as if controls
+  always showed.
 - **Things the player skin brings which make little sense offline.** Its
   right-click menu links to videojs.org, and a greyed "cast" button shows in
   Chromium. Neither makes a request; both were left as they are rather than
