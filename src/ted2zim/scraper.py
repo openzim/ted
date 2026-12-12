@@ -52,6 +52,7 @@ from ted2zim.utils import (
     WebVTT,
     get_all_topics,
     get_main_title,
+    get_playlist,
     request_url,
 )
 from ted2zim.zim import make_zim_file
@@ -204,42 +205,22 @@ class Ted2Zim:
     def talks_base_url(self):
         return BASE_URL + "talks/"
 
-    @property
-    def playlists_base_url(self):
-        return BASE_URL + "playlists"
-
     def extract_videos_from_playlist(self, playlist):
         """extracts metadata for all videos in the given playlist
 
-        calls extract_video_info on all links to get this data
+        calls extract_info_from_video_page on all talks to get this data
         """
 
-        playlist_url = f"{self.playlists_base_url}/{playlist}"
-        logger.debug(f"extract_videos_from_playlist: {playlist_url}")
-        soup = BeautifulSoup(request_url(playlist_url).text, features="html.parser")
-        # Each talk's link is repeated 2-3x on the page (thumbnail, title, "Watch
-        # now" button) with no stable class to filter on anymore, so we select by
-        # href prefix instead and dedupe while preserving page order.
-        seen_hrefs = set()
-        video_elements = []
-        for element in soup.find_all("a", attrs={"href": True}):
-            href = str(element.get("href") or "")
-            if not href.startswith("/talks/") or href in seen_hrefs:
-                continue
-            seen_hrefs.add(href)
-            video_elements.append(element)
-        self.playlist_title = soup.find("h1").string  # pyright: ignore
-        self.playlist_description = soup.find("p", attrs={"class": "text-base"}).string  # pyright: ignore
+        logger.debug(f"Fetching talks of playlist {playlist}")
+        self.playlist_title, self.playlist_description, slugs = get_playlist(playlist)
+        if not slugs:
+            raise ValueError(f"Playlist {playlist} has no talks")
 
-        logger.info(f"Enumerating {len(video_elements)} talk(s) of playlist {playlist}")
-        progress = ProgressLogger(f"Playlist {playlist}", len(video_elements))
-        for element in video_elements:
+        logger.info(f"Enumerating {len(slugs)} talk(s) of playlist {playlist}")
+        progress = ProgressLogger(f"Playlist {playlist}", len(slugs))
+        for slug in slugs:
             progress.advance()
-            relative_path = element.get("href")
-            url = urllib.parse.urljoin(
-                self.talks_base_url,
-                relative_path,  # pyright: ignore[reportArgumentType]
-            )
+            url = urllib.parse.urljoin(self.talks_base_url, slug)
             json_data = self.extract_info_from_video_page(url)
 
             if json_data is not None:
@@ -285,10 +266,7 @@ class Ted2Zim:
                         self.update_videos_list_from_info(data, lang_url)
 
                 self.already_visited.add(urllib.parse.urlparse(url).path)
-            logger.debug(f"Seen {relative_path}")
-        logger.debug(f"Total videos found on playlist: {len(video_elements)}")
-        if not video_elements:
-            raise ValueError("Wrong playlist ID supplied. No videos found")
+            logger.debug(f"Seen {slug}")
 
     def generate_search_results(self, topic):
         """generates a search results and returns the total number of videos scraped"""
@@ -361,9 +339,13 @@ class Ted2Zim:
 
     def update_zim_metadata(self):
         if self.playlist:
+            playlist_title = self.playlist_title.strip()  # pyright: ignore
             if not self.title:
-                self.title = self.playlist_title.strip()  # pyright: ignore
-            default_description = self.playlist_description.strip()  # pyright: ignore
+                self.title = playlist_title
+            # some playlists, e.g. TED Podcast ones, have an empty description
+            default_description = (
+                self.playlist_description or ""
+            ).strip() or f'TED talks from the "{playlist_title}" playlist'
         elif self.links:
             if not self.title:
                 self.title = "TED Talks Selection"

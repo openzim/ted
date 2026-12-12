@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Use TED's GraphQL API to list a playlist's talks: the description is gone from the playlist page, which broke playlist mode, and the page only links to some of the playlist's talks (#302)
+
 ## [3.3.0] - 2026-12-11
 
 ### Changed
