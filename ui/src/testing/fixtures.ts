@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { vi } from 'vitest'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import { forgetPages, useMainStore, type Settings } from '@/stores/main'
-import type { Config, TalkPreview, TopicInfo } from '@/types/zim'
+import type { Config, SpeakerPage, TalkPreview, TopicInfo } from '@/types/zim'
 
 /** What tests share: sample data, a ZIM to fetch it from, an application around a component */
 
@@ -57,6 +57,7 @@ export function makeRouter(): Router {
       { path: '/', name: 'home', component: stub },
       { path: '/topics', name: 'topics', component: stub },
       { path: '/topics/:slug', name: 'topic', component: stub },
+      { path: '/speakers/:slug', name: 'speaker', component: stub },
       { path: '/talks/:slug', name: 'talk', component: stub }
     ]
   })
@@ -92,6 +93,8 @@ export function serveZim(
     pageSize?: number
     titles?: Record<string, Record<string, string>>
     config?: Partial<Config>
+    /** speakers of the ZIM, and the talks of each by ID: these get a page and a list */
+    speakers?: (Omit<SpeakerPage, 'talksCount'> & { talks: string[] })[]
   } = {}
 ) {
   forgetPages()
@@ -148,6 +151,12 @@ export function serveZim(
     ...options.config
   })
   files.set('./config.json', config)
+
+  for (const { talks: ids, ...speaker } of options.speakers ?? []) {
+    const theirs = talks.filter((talk) => ids.includes(talk.id))
+    addList(`lists/speakers/${speaker.slug}`, theirs)
+    files.set(`./speakers/${speaker.slug}.json`, { ...speaker, talksCount: theirs.length })
+  }
 
   const requests: string[] = []
   const failing = new Set<string>()

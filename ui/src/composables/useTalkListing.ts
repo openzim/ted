@@ -14,7 +14,7 @@ import {
   type Sort
 } from '@/utils/listing'
 import { listShown, listStarts } from '@/utils/listReady'
-import { ALL_NEWEST, ALL_POPULAR, topicList } from '@/utils/paths'
+import { ALL_NEWEST, ALL_POPULAR } from '@/utils/paths'
 
 /** Talks added each time the reader reaches the end of what is shown */
 export const BATCH_SIZE = 24
@@ -38,6 +38,19 @@ interface Source {
   page(index: number): Promise<TalkPreview[]>
 }
 
+/** A list of talks other than the one of all talks */
+export interface ListScope {
+  /** its set of pages in the ZIM, most recent talks first */
+  list: string
+  /** its number of talks, null while it is not known */
+  count: number | null
+  /**
+   * whether its talks are listed whatever their language: the talks of a
+   * speaker are few, and the reader asked for that speaker
+   */
+  anyLanguage?: boolean
+}
+
 /**
  * A list of talks which is never loaded as a whole.
  *
@@ -52,9 +65,10 @@ interface Source {
  * back as it was, and a list can be bookmarked. The language talks are listed
  * in is a preference of the reader, kept elsewhere.
  *
- * topic: slug of the topic the list is restricted to, empty for all talks
+ * scope: the list talks are taken from when it is not all talks, as the talks
+ *   of a topic or of a speaker
  */
-export function useTalkListing(topic: Ref<string>) {
+export function useTalkListing(scope: Ref<ListScope | null>) {
   const route = useRoute()
   const router = useRouter()
   const store = useMainStore()
@@ -85,7 +99,7 @@ export function useTalkListing(topic: Ref<string>) {
   const criteria = computed(() => ({
     query: choices.value.query,
     duration: choices.value.duration,
-    language: talkLanguage.value ?? ''
+    language: scope.value?.anyLanguage ? '' : (talkLanguage.value ?? '')
   }))
 
   function titleOf(talk: TalkPreview): string {
@@ -94,21 +108,21 @@ export function useTalkListing(topic: Ref<string>) {
 
   /** Number of talks of the list before any filter, null while it is not known */
   const sourceCount = computed<number | null>(() => {
-    if (!topic.value) return store.config?.talksCount ?? null
-    if (store.topics === null) return null
-    return store.topicsBySlug.get(topic.value)?.talksCount ?? 0
+    if (!scope.value) return store.config?.talksCount ?? null
+    return scope.value.count
   })
 
   function makeSource(count: number): Source {
     const length = store.nbPages(count)
-    const list = topic.value ? topicList(topic.value) : ALL_NEWEST
+    const list = scope.value?.list ?? ALL_NEWEST
     const sort = choices.value.sort
     if (sort === 'popular') {
-      if (!topic.value) {
+      if (!scope.value) {
         return { length, page: (index) => store.fetchListPage(ALL_POPULAR, index) }
       }
-      // A topic has no list by popularity: its pages are all read, then sorted.
-      // The largest topic is a fifth of all talks.
+      // Only all talks have a list by popularity: the pages of a topic, or of a
+      // speaker, are all read, then sorted. The largest topic is a fifth of all
+      // talks.
       let sorted: Promise<TalkPreview[]> | null = null
       return {
         length,
@@ -232,7 +246,7 @@ export function useTalkListing(topic: Ref<string>) {
   listStarts()
 
   watch(
-    [sourceCount, criteria, () => choices.value.sort, topic],
+    [sourceCount, criteria, () => choices.value.sort, () => scope.value?.list],
     () => {
       const count = sourceCount.value
       talks.value = []
@@ -250,7 +264,9 @@ export function useTalkListing(topic: Ref<string>) {
         wanted: 0,
         undated: [],
         oldestFirst: choices.value.sort === 'oldest',
-        language: criteria.value.language
+        // titles are shown in the language of the reader even when talks of
+        // all languages are listed
+        language: talkLanguage.value ?? ''
       }
       const wanted = isFirstReading ? rememberedCount() : BATCH_SIZE
       isFirstReading = false
@@ -287,7 +303,7 @@ export function useTalkListing(topic: Ref<string>) {
     if (!language) return sourceCount.value
     // languages know how many talks they have, among all talks
     const inLanguage = store.languagesByCode.get(language)?.talksCount ?? null
-    if (!topic.value) return inLanguage
+    if (!scope.value) return inLanguage
     // a language all talks are in, as English often is, leaves no talk out
     return inLanguage === store.config?.talksCount ? sourceCount.value : null
   })
@@ -302,6 +318,8 @@ export function useTalkListing(topic: Ref<string>) {
     total,
     titleOf,
     titleLanguage: talkLanguage,
+    /** language talks are restricted to, null when all languages are listed */
+    listedLanguage: computed(() => criteria.value.language || null),
     isLoading,
     isComplete,
     hasFailed,

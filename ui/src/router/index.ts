@@ -2,6 +2,7 @@ import { nextTick } from 'vue'
 import { createRouter, createWebHashHistory } from 'vue-router'
 import HomeView from '@/views/HomeView.vue'
 import NotFoundView from '@/views/NotFoundView.vue'
+import SpeakerView from '@/views/SpeakerView.vue'
 import TopicView from '@/views/TopicView.vue'
 import TopicsView from '@/views/TopicsView.vue'
 import { whenListShown } from '@/utils/listReady'
@@ -24,6 +25,12 @@ const router = createRouter({
       path: '/topics/:slug',
       name: 'topic',
       component: TopicView,
+      props: true
+    },
+    {
+      path: '/speakers/:slug',
+      name: 'speaker',
+      component: SpeakerView,
       props: true
     },
     {

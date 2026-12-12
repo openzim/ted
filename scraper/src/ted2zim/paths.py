@@ -19,6 +19,18 @@ def topic_list(slug: str) -> str:
     return f"lists/topics/{slug}"
 
 
+def speaker_list(key: str) -> str:
+    """Set of pages listing the talks of a speaker, most recent first"""
+
+    return f"lists/speakers/{key}"
+
+
+def speaker(key: str) -> str:
+    """Who a speaker is, and how many talks they have"""
+
+    return f"speakers/{key}.json"
+
+
 def list_page(list_path: str, page: int) -> str:
     return f"{list_path}/{page}.json"
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import TalkPlayer from '@/components/TalkPlayer.vue'
 import TalkSuggestion from '@/components/TalkSuggestion.vue'
@@ -123,9 +123,7 @@ watch(
   },
   { immediate: true }
 )
-onBeforeUnmount(() => {
-  document.title = store.config?.title ?? ''
-})
+// leaving, the next page names itself: putting a title back here would undo it
 </script>
 
 <template>
@@ -186,7 +184,16 @@ onBeforeUnmount(() => {
               class="talk__speaker-photo"
             />
             <div>
-              <div class="talk__speaker-name">{{ speaker.name }}</div>
+              <div class="talk__speaker-name">
+                <!-- to the page of the speaker, which lists their talks -->
+                <RouterLink
+                  v-if="speaker.slug"
+                  :to="{ name: 'speaker', params: { slug: speaker.slug } }"
+                >
+                  {{ speaker.name }}
+                </RouterLink>
+                <template v-else>{{ speaker.name }}</template>
+              </div>
               <div class="talk__speaker-role">{{ speaker.description }}</div>
               <p v-if="speaker.bio" class="talk__speaker-bio">{{ speaker.bio }}</p>
             </div>
@@ -291,6 +298,10 @@ onBeforeUnmount(() => {
 
 .talk__speaker-name {
   font-weight: 700;
+}
+
+.talk__speaker-name a {
+  color: inherit;
 }
 
 .talk__speaker-role {

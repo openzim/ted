@@ -550,6 +550,7 @@ def test_add_listings(make_scraper, tmp_path):
     assert [topic.name for topic in detail.topics] == ["science", "art"]
     assert detail.speakers == [
         schemas.SpeakerInfo(
+            slug="jane_doe",
             name="Jane Doe",
             description="Scientist",
             bio="Jane Doe studies things.",
@@ -569,6 +570,23 @@ def test_add_listings(make_scraper, tmp_path):
     )
     assert bare.thumbnail_path is None
     assert bare.speakers[0].photo_path is None
+
+    # the speaker of the three talks: who they are, and their talks
+    speaker = schemas.SpeakerPage.model_validate_json(
+        (folder / "speakers" / "jane_doe.json").read_text()
+    )
+    assert (speaker.name, speaker.description, speaker.talks_count) == (
+        "Jane Doe",
+        "Scientist",
+        3,
+    )
+    # one of their talks came without their photo: it is there all the same
+    assert speaker.photo_path == "speakers/jane_doe.webp"
+    assert [talk.slug for talk in read_list("lists/speakers/jane_doe")] == [
+        "newer",
+        "older",
+        "undated",
+    ]
 
     # keys are camelCase in files
     raw = json.loads((folder / "talks" / "older.json").read_text())
@@ -976,3 +994,103 @@ def test_talks_without_their_subtitles_are_counted(make_scraper):
     assert scraper._add_subtitles(make_talk(subtitles=[]), output) == []
     assert (scraper._nb_subtitled_talks, scraper._nb_talks_without_subtitles) == (1, 1)
     assert output.paths == []
+
+
+class RecordingOutput(FolderOutput):
+    """A folder which remembers what was made findable by readers"""
+
+    def __init__(self, folder):
+        super().__init__(folder)
+        self.search_entries: dict[str, tuple[str, str, str]] = {}
+
+    def add_search_entry(self, name, title, content, route):
+        self.search_entries[name] = (title, content, route)
+
+
+def speaker_payload(slug: str, firstname: str, lastname: str = "", **kwargs):
+    return {
+        "slug": slug,
+        "firstname": firstname,
+        "middlename": "",
+        "lastname": lastname,
+        "description": kwargs.get("description", ""),
+        "whoTheyAre": kwargs.get("bio", ""),
+        "photoUrl": "",
+    }
+
+
+def test_speakers_get_a_page_a_list_and_a_search_entry(make_scraper, tmp_path):
+    scraper, _ = make_scraper(topics="science")
+    jane = speaker_payload("", "Jane", "Doe", description="Scientist", bio="Studies.")
+    duo = make_talk(
+        "1",
+        "duo",
+        published_at="2021-01-01T00:00:00Z",
+        speakers={
+            "nodes": [
+                jane,
+                # named twice on a talk: it is still one talk of theirs
+                jane,
+                speaker_payload("john_roe_tedx", "John", "Roe"),
+                # nothing names this one: no page
+                speaker_payload("", ""),
+            ]
+        },
+    )
+    solo = make_talk(
+        "2",
+        "solo",
+        published_at="2019-01-01T00:00:00Z",
+        speakers={"nodes": [jane]},
+    )
+    output = RecordingOutput(tmp_path / "zim")
+    scraper.add_listings(
+        [
+            # her photo could not be had with her most recent talk
+            processed(duo, speaker_photos=[None, None, None, None]),
+            processed(solo, speaker_photos=["speakers/jane-doe.webp"]),
+        ],
+        output,
+    )
+    folder = tmp_path / "zim"
+
+    # without a slug from TED, a speaker is named after their name
+    page = schemas.SpeakerPage.model_validate_json(
+        (folder / "speakers" / "jane-doe.json").read_text()
+    )
+    assert (page.slug, page.name, page.talks_count) == ("jane-doe", "Jane Doe", 2)
+    # the photo of another of her talks stands for the missing one
+    assert page.photo_path == "speakers/jane-doe.webp"
+    talks = schemas.TalksPage.model_validate_json(
+        (folder / "lists/speakers/jane-doe/0.json").read_text()
+    ).talks
+    assert [talk.slug for talk in talks] == ["duo", "solo"]
+    assert sorted(path.stem for path in (folder / "speakers").glob("*.json")) == [
+        "jane-doe",
+        "john_roe_tedx",
+    ]
+
+    # talks tell who has a page
+    detail = schemas.TalkDetail.model_validate_json(
+        (folder / "talks" / "duo.json").read_text()
+    )
+    assert [speaker.slug for speaker in detail.speakers] == [
+        "jane-doe",
+        "jane-doe",
+        "john_roe_tedx",
+        "",
+    ]
+
+    # readers find speakers by name, apart from talks
+    assert output.search_entries["speaker-jane-doe"] == (
+        "Jane Doe",
+        "Scientist\nStudies.",
+        "speakers/jane-doe",
+    )
+    assert output.search_entries["speaker-john_roe_tedx"][2] == "speakers/john_roe_tedx"
+    assert sorted(output.search_entries) == [
+        "duo",
+        "solo",
+        "speaker-jane-doe",
+        "speaker-john_roe_tedx",
+    ]

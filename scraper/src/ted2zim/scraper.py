@@ -74,6 +74,16 @@ DESCRIBING_SHARE = (0.02, 0.1)
 FETCHING_SHARE = (0.1, 1.0)
 
 
+def speaker_key(speaker: Speaker) -> str:
+    """What the files of a speaker are named after, empty if nothing names them
+
+    The slug TED gives them when they have a profile there, their name else:
+    the same person on several talks is one speaker either way.
+    """
+
+    return speaker.slug or slugify(speaker.name)
+
+
 @dataclasses.dataclass
 class ProcessedTalk:
     """A talk whose files are in the output"""
@@ -565,7 +575,7 @@ class Ted2Zim:
 
         if not speaker.photo_url.startswith("http"):
             return None
-        key = speaker.slug or slugify(speaker.name)
+        key = speaker_key(speaker)
         if not key:
             return None
         # one photo at a time: they are small, and the same speaker might be
@@ -740,6 +750,42 @@ class Ted2Zim:
         for slug, talks in talks_of_topics.items():
             self._add_list(paths.topic_list(slug), talks, output)
 
+        # speakers: who they are, and the list of their talks
+        speakers: dict[str, schemas.SpeakerPage] = {}
+        talks_of_speakers: dict[str, list[schemas.TalkPreview]] = {}
+        for item, preview in zip(ordered, previews, strict=True):
+            for info in self._speakers_info(item):
+                if not info.slug:
+                    continue
+                known = speakers.get(info.slug)
+                if known is None:
+                    # talks come most recent first: so does what is said of speakers
+                    known = speakers[info.slug] = schemas.SpeakerPage(
+                        **info.model_dump(), talks_count=0
+                    )
+                    talks_of_speakers[info.slug] = []
+                # a photo which could not be had for a talk may be there for another
+                known.photo_path = known.photo_path or info.photo_path
+                if preview not in talks_of_speakers[info.slug][-1:]:
+                    known.talks_count += 1
+                    talks_of_speakers[info.slug].append(preview)
+        for key, speaker in speakers.items():
+            self._add_list(paths.speaker_list(key), talks_of_speakers[key], output)
+            output.add_file(
+                paths.speaker(key),
+                content=speaker.to_json(),
+                mimetype="application/json",
+            )
+            output.add_search_entry(
+                # talks are named after their slug, which could be the one of a speaker
+                name=f"speaker-{key}",
+                title=speaker.name,
+                content="\n".join(
+                    part for part in (speaker.description, speaker.bio) if part
+                ),
+                route=f"speakers/{key}",
+            )
+
         # titles in each language, by page of the list of all talks
         language_details: dict[str, schemas.LanguageInfo] = {}
         nb_pages = len(listings.paginate(previews))
@@ -824,6 +870,21 @@ class Ted2Zim:
         )
 
     @staticmethod
+    def _speakers_info(item: ProcessedTalk) -> list[schemas.SpeakerInfo]:
+        return [
+            schemas.SpeakerInfo(
+                slug=speaker_key(speaker),
+                name=speaker.name,
+                description=speaker.description,
+                bio=speaker.who_they_are,
+                photo_path=photo_path,
+            )
+            for speaker, photo_path in zip(
+                item.talk.video.speakers, item.speaker_photos, strict=True
+            )
+        ]
+
+    @staticmethod
     def _add_list(
         list_path: str, talks: Sequence[schemas.TalkPreview], output: Output
     ) -> None:
@@ -884,17 +945,7 @@ class Ted2Zim:
             id=talk.id,
             slug=talk.slug,
             speaker=talk.speaker,
-            speakers=[
-                schemas.SpeakerInfo(
-                    name=speaker.name,
-                    description=speaker.description,
-                    bio=speaker.who_they_are,
-                    photo_path=photo_path,
-                )
-                for speaker, photo_path in zip(
-                    video.speakers, item.speaker_photos, strict=True
-                )
-            ],
+            speakers=self._speakers_info(item),
             duration=video.duration or 0,
             recorded_on=video.recorded_on.isoformat() if video.recorded_on else "",
             published_at=_iso_date(video.published_at),

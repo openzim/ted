@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Talks can be searched by title or speaker, sorted (newest, oldest, most viewed) and filtered by duration; these choices are kept in the address of the page (#56)
 - Settings, opened from the top bar: the language talks are listed and presented in (the reader's by default, #195), subtitles (automatic, off or a language), and the language of the interface. They hold for all talks and are remembered
 - A page lists all topics of the ZIM, and each topic has a page listing its talks; each leads back to the page above it, all talks and all topics (#233)
+- Each speaker has a page listing their talks, reached from their name on a talk and found by name through the search of readers (#319)
 - The interface follows the language of the reader, and can be set to another one as soon as it is translated in more than one; translations are JSON files ready for translatewiki.net
 - Talk pages suggest what to watch next: talks TED relates to the talk, then talks sharing its topics (#178)
 - Talk pages list the topics of the talk, each leading to the talks of that topic (#179)

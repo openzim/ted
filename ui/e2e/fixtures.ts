@@ -69,6 +69,7 @@ export async function open(page: Page, route = '/') {
 export interface ListedTalk {
   slug: string
   title: string
+  speaker: string
   duration: number
   publishedAt: string
   views: number | null

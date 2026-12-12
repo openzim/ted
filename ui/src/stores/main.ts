@@ -4,6 +4,7 @@ import { markRaw } from 'vue'
 import type {
   Config,
   LanguageInfo,
+  SpeakerPage,
   TalkDetail,
   TalkPreview,
   TalksPage,
@@ -11,7 +12,14 @@ import type {
   TopicInfo,
   Topics
 } from '@/types/zim'
-import { CONFIG_PATH, TOPICS_PATH, listPagePath, talkPath, titlesPagePath } from '@/utils/paths'
+import {
+  CONFIG_PATH,
+  TOPICS_PATH,
+  listPagePath,
+  talkPath,
+  titlesPagePath,
+  speakerPath
+} from '@/utils/paths'
 
 async function fetchJson<T>(path: string): Promise<T> {
   const response = await axios.get<T>(path)
@@ -150,6 +158,10 @@ export const useMainStore = defineStore('main', {
     /** Details of a talk: not kept, a ZIM may hold thousands of them */
     async fetchTalk(slug: string): Promise<TalkDetail> {
       return fetchJson<TalkDetail>(talkPath(slug))
+    },
+    /** Who a speaker is: not kept either */
+    async fetchSpeaker(slug: string): Promise<SpeakerPage> {
+      return fetchJson<SpeakerPage>(speakerPath(slug))
     },
     /** Changes preferences of the reader, and remembers them */
     saveSettings(changes: Partial<Settings>) {

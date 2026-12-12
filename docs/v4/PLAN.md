@@ -65,7 +65,7 @@ fallback path), kiwix-apple and kiwix-android readers, a full-size ZIM.
 | 8 | Subtitles from batched API transcripts, for the scraper to scale to the whole catalogue | #71 | done (#315) |
 | 9 | Listings in pages instead of one file; preferences (talks language, subtitles) in a settings dialog | #218, #236 | done (#316) |
 | 10 | Dark pages for readers whose system asks for them | — | done (#318) |
-| 11 | Browse by speaker: a page per speaker, found by the search of readers | #319 | todo |
+| 11 | Browse by speaker: a page per speaker, found by the search of readers | #319 | done (#320) |
 | 7 | Docs, changelog, `offliner-definition.json`, release issue, final PR | #307 | todo |
 
 Packages were re-cut after WP1, see D7 in the decisions log.

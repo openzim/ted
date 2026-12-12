@@ -16,6 +16,7 @@ const talk: TalkDetail = {
   speaker: 'Jane Doe',
   speakers: [
     {
+      slug: 'jane_doe',
       name: 'Jane Doe',
       description: 'Scientist',
       bio: 'Jane Doe studies things.',
@@ -118,6 +119,17 @@ describe('TalkView', () => {
     expect(wrapper.text()).toContain('Scientist')
     expect(wrapper.text()).toContain('Jane Doe studies things.')
     expect(wrapper.find('.talk__speaker-photo').attributes('src')).toBe('./speakers/jane_doe.webp')
+    // their name leads to the page of their talks
+    expect(wrapper.find('.talk__speaker-name a').attributes('href')).toBe('/speakers/jane_doe')
+  })
+
+  it('names a speaker who has no page without a link', async () => {
+    const { wrapper } = await mountView(async () => ({
+      ...talk,
+      speakers: [{ ...talk.speakers[0], slug: '' }]
+    }))
+    expect(wrapper.find('.talk__speaker-name').text()).toBe('Jane Doe')
+    expect(wrapper.find('.talk__speaker-name a').exists()).toBe(false)
   })
 
   it('links to its topics', async () => {
@@ -137,8 +149,10 @@ describe('TalkView', () => {
   it('names the page after the talk, for the history of readers', async () => {
     const { wrapper } = await mountView()
     expect(document.title).toBe('A talk · TED tests')
+    // leaving, the next page names itself: the title it set is not undone here
+    document.title = 'Topics · TED tests'
     wrapper.unmount()
-    expect(document.title).toBe('TED tests')
+    expect(document.title).toBe('Topics · TED tests')
   })
 
   it('tells the language of what comes from TED', async () => {

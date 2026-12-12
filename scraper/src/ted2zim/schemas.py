@@ -104,10 +104,12 @@ class TalksPage(ZimModel):
 
     - lists/all/newest: all talks, most recently published first
     - lists/all/popular: all talks, most viewed first
+    - lists/speakers/<slug>: talks of a speaker, most recently published first
     - lists/topics/<slug>: talks of a topic, most recently published first
 
     The number of pages of a list follows from its number of talks
-    (`Config.talks_count`, `TopicInfo.talks_count`); a list without talk has
+    (`Config.talks_count`, `TopicInfo.talks_count`, `SpeakerPage.talks_count`);
+    a list without talk has
     one empty page.
     """
 
@@ -128,6 +130,9 @@ class TitlesPage(ZimModel):
 
 
 class SpeakerInfo(ZimModel):
+    # what the files of the speaker are named after, see SpeakerPage; empty for
+    # a speaker without a page of their own
+    slug: str
     name: str
     # what they do, in a few words
     description: str
@@ -135,6 +140,15 @@ class SpeakerInfo(ZimModel):
     bio: str
     # path in the ZIM of their picture, None if they have none
     photo_path: str | None
+
+
+class SpeakerPage(SpeakerInfo):
+    """speakers/<slug>.json: a speaker, as presented on the page of their talks
+
+    Their talks are the list lists/speakers/<slug>, most recent first.
+    """
+
+    talks_count: int
 
 
 class SubtitleInfo(ZimModel):

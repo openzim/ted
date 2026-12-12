@@ -202,6 +202,83 @@ test.describe('talk page', () => {
   })
 })
 
+test.describe('speaker page', () => {
+  test('is reached from a talk, and lists the talks of the speaker', async ({ page }) => {
+    await openStableTalk(page)
+    await page.locator('.talk__speaker-name a', { hasText: STABLE_TALK.speaker }).click()
+    await expect(page).toHaveURL(/#\/speakers\/[^/]+$/)
+    await expect(page.locator('h1')).toHaveText(STABLE_TALK.speaker)
+    await expect(page).toHaveTitle(`${STABLE_TALK.speaker} · TED tests`)
+    const photo = page.locator('.speaker__photo')
+    expect(await photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+    // their talks, and no other
+    const theirs = (await listedTalks(page)).filter((talk) => talk.speaker === STABLE_TALK.speaker)
+    await expect(page.locator('.talk-card')).toHaveCount(theirs.length)
+    await expect(page.locator('.talk-card__title', { hasText: STABLE_TALK.title })).toBeVisible()
+    // and back to the talk
+    await page.locator('.talk-card').first().click()
+    await expect(page.locator('h1.talk__title')).toBeVisible()
+  })
+
+  test('is scrolled where the reader was when they come back to it', async ({ page }) => {
+    // a screen short enough for the page of a single talk to scroll
+    await page.setViewportSize({ width: 390, height: 420 })
+    await openStableTalk(page)
+    await page.locator('.talk__speaker-name a').first().click()
+    const card = page.locator('.talk-card').first()
+    await card.scrollIntoViewIfNeeded()
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    const scrolled = await page.evaluate(() => window.scrollY)
+    expect(scrolled).toBeGreaterThan(0)
+    await card.click()
+    await expect(page.locator('h1.talk__title')).toBeVisible()
+    await page.goBack()
+    await expect(page.locator('h1')).toHaveText(STABLE_TALK.speaker)
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrolled)
+  })
+
+  test('leaves the next page name itself', async ({ page }) => {
+    await openStableTalk(page)
+    await page.locator('.talk__speaker-name a').first().click()
+    await expect(page).toHaveTitle(`${STABLE_TALK.speaker} · TED tests`)
+    await page.getByRole('link', { name: 'Topics', exact: true }).click()
+    await expect(page).toHaveTitle('Topics · TED tests')
+    // the same from a talk
+    await openStableTalk(page)
+    await page.getByRole('link', { name: 'Topics', exact: true }).click()
+    await expect(page).toHaveTitle('Topics · TED tests')
+  })
+
+  test('survives a reload, and leads back to all talks', async ({ page }) => {
+    await openStableTalk(page)
+    await page.locator('.talk__speaker-name a').first().click()
+    await expect(page.locator('h1')).toHaveText(STABLE_TALK.speaker)
+    await page.reload()
+    await expect(page.locator('h1')).toHaveText(STABLE_TALK.speaker)
+    await page.getByRole('link', { name: 'All talks' }).click()
+    await expect(page.locator('.talk-card').first()).toBeVisible()
+    await expect(page).toHaveTitle('TED tests')
+  })
+
+  test('says so when the speaker is not in the ZIM', async ({ page, misbehaviour }) => {
+    await open(page, '/speakers/not_a_speaker')
+    await expect(page.locator('h1')).toHaveText('This speaker could not be found')
+    expect(misbehaviour.failures).toHaveLength(1)
+    expect(misbehaviour.failures[0]).toContain('speakers/not_a_speaker.json')
+    misbehaviour.failures.length = 0
+    misbehaviour.errors.length = 0
+  })
+
+  test('is what the search of readers finds for the name of a speaker', async ({ page }) => {
+    await openStableTalk(page)
+    const href = await page.locator('.talk__speaker-name a').first().getAttribute('href')
+    const slug = href?.split('/speakers/')[1] ?? ''
+    await page.goto(`index/speaker-${slug}`)
+    await expect(page.locator('h1')).toHaveText(STABLE_TALK.speaker)
+    await expect(page).toHaveURL(new RegExp(`index\\.html#/speakers/${slug}$`))
+  })
+})
+
 test('what the search of readers finds leads to the talk', async ({ page }) => {
   // readers open the entries of their own search index as pages
   await page.goto(`index/${STABLE_TALK.slug}`)

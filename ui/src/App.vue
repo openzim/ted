@@ -13,7 +13,7 @@ const route = useRoute()
 const failed = ref(false)
 
 // Readers list their history and their tabs by title of page. The page of a
-// talk names itself, once it knows its talk.
+// talk and the page of a speaker name themselves, once they know who or what.
 watchEffect(() => {
   const zimTitle = store.config?.title ?? ''
   let pageTitle = ''
@@ -22,7 +22,7 @@ watchEffect(() => {
   } else if (route.name === 'topic') {
     const topic = store.topicsBySlug.get(String(route.params.slug))
     pageTitle = topic ? topicLabel(topic.name) : ''
-  } else if (route.name === 'talk') {
+  } else if (route.name === 'talk' || route.name === 'speaker') {
     return
   }
   document.title = pageTitle ? `${pageTitle} · ${zimTitle}` : zimTitle
