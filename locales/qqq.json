@@ -8,7 +8,8 @@
 	"nav": {
 		"label": "Name of the main navigation menu, read by screen readers only.",
 		"talks": "Link of the main menu to the list of all talks.",
-		"topics": "Link of the main menu to the list of all topics."
+		"topics": "Link of the main menu to the list of all topics.",
+		"language": "Accessible name of the button of the top bar which opens the list of languages the interface is translated into."
 	},
 	"notFound": {
 		"title": "Title of the page shown when the requested page does not exist.",
@@ -19,7 +20,7 @@
 		"views": "Number of times a talk has been viewed on ted.com. {count} is an already shortened number such as \"81M\" or \"1.2K\".",
 		"language": "Label of the menu choosing the language the title and description of a talk are shown in.",
 		"topics": "Title of the list of topics of a talk.",
-		"aboutSpeaker": "Title of the section presenting who gives the talk. Two forms separated by a pipe: one speaker, several speakers.",
+		"aboutSpeaker": "Title of the section presenting who gives the talk, for a number of speakers which is not shown. Forms separated by pipes (|), one per plural category of your language, in the order zero, one, two, few, many, other, keeping only the categories your language has: two forms in English (one | other), four in Russian (one | few | many | other), six in Arabic, a single one without any pipe in Japanese or Chinese. Do not use the characters | @ { } for anything else. There is always at least one speaker.",
 		"watchNext": "Title of the list of talks suggested after a talk.",
 		"transcript": {
 			"title": "Title of the section holding the text of what is said in a talk. It is followed by the name of the language of the transcript.",
@@ -38,7 +39,8 @@
 		"label": "Accessible name of a list of talks with its search and filters, read by screen readers only.",
 		"filters": "Accessible name of the form holding the search field and the filters of a list of talks, read by screen readers only.",
 		"search": "Label of the field to search talks by title or speaker.",
-		"count": "Number of talks in a list. Three forms separated by pipes: none, one, several. {n} is the number of talks, already written the way of the language (e.g. \"7,000\").",
+		"none": "Shown in place of the number of talks when a list has none.",
+		"count": "Number of talks in a list, which has at least one. Forms separated by pipes (|), one per plural category of your language, in the order zero, one, two, few, many, other, keeping only the categories your language has: two forms in English (one | other), four in Russian (one | few | many | other), six in Arabic, a single one without any pipe in Japanese or Chinese. Do not use the characters | @ { } for anything else. {n} is the number of talks, already written the way of the language (e.g. \"7,000\").",
 		"empty": "Message shown when no talk matches what the reader searched or filtered on.",
 		"reset": "Button removing all filters of a list of talks.",
 		"showMore": "Button adding more talks at the end of a list.",
@@ -66,9 +68,17 @@
 		"title": "Title of the page listing all topics; also the name of the list of topics on the home page.",
 		"seeAll": "Link from the home page to the page listing all topics.",
 		"all": "Link from the page of a topic back to the page listing all topics.",
-		"count": "Number of topics. Three forms separated by pipes: none, one, several. {n} is the number of topics.",
+		"none": "Shown in place of the number of topics when there is none.",
+		"count": "Number of topics, at least one. Forms separated by pipes (|), one per plural category of your language, in the order zero, one, two, few, many, other, keeping only the categories your language has: two forms in English (one | other), four in Russian (one | few | many | other), six in Arabic, a single one without any pipe in Japanese or Chinese. Do not use the characters | @ { } for anything else. {n} is the number of topics.",
 		"search": "Label of the field to search topics by name.",
 		"empty": "Message shown when no topic matches what the reader searched.",
 		"notFound": "Title shown when the requested topic is not in the ZIM."
+	},
+	"components": {
+		"noData": "Shown in a list of choices when nothing matches what the reader typed.",
+		"clear": "Label, for screen readers, of the button emptying a field. {0} is the label of the field, e.g. \"Search for a talk\".",
+		"close": "Label, for screen readers, of buttons closing something.",
+		"open": "Label, for screen readers, of buttons opening something.",
+		"loading": "Told to screen readers while something is being loaded."
 	}
 }

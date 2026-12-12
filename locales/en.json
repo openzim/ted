@@ -8,7 +8,8 @@
 	"nav": {
 		"label": "Main",
 		"talks": "Talks",
-		"topics": "Topics"
+		"topics": "Topics",
+		"language": "Language of the interface"
 	},
 	"notFound": {
 		"title": "Page not found",
@@ -38,7 +39,8 @@
 		"label": "Talks",
 		"filters": "Search and filter talks",
 		"search": "Search for a talk",
-		"count": "No talk | {n} talk | {n} talks",
+		"none": "No talk",
+		"count": "{n} talk | {n} talks",
 		"empty": "No talk matches your search.",
 		"reset": "Show all talks",
 		"showMore": "Show more talks",
@@ -66,9 +68,17 @@
 		"title": "Topics",
 		"seeAll": "See all topics",
 		"all": "All topics",
-		"count": "No topic | {n} topic | {n} topics",
+		"none": "No topic",
+		"count": "{n} topic | {n} topics",
 		"search": "Search for a topic",
 		"empty": "No topic matches your search.",
 		"notFound": "This topic could not be found"
+	},
+	"components": {
+		"noData": "Nothing matches",
+		"clear": "Clear {0}",
+		"close": "Close",
+		"open": "Open",
+		"loading": "Loading…"
 	}
 }

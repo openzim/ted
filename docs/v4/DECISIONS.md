@@ -235,3 +235,45 @@ list", "Filter by language", "Back to the top", "Page", "TED Talks"). None of
 them is a message of the new interface, and a locale with one or two
 approximate matches would make the interface half Hindi, half English.
 Translations start again from `locales/en.json` on translatewiki.
+
+## D23 — Plural forms follow the language
+
+vue-i18n counts as English does unless told otherwise, which leaves Russian,
+Arabic or Polish without the forms they need. Messages with a count have one
+form per plural category of the language (`Intl.PluralRules`), in the order
+zero, one, two, few, many, other: two in English, four in Russian, six in
+Arabic, one in Japanese. One rule built on the browser's knowledge of
+languages serves them all, instead of a table of rules per language to
+maintain.
+
+Having nothing to count is a message of its own ("No talk"), not a form:
+a first version had it as a leading form, told apart by the number of forms,
+which went wrong as soon as a language had more forms than English.
+
+Translators on translatewiki.net do not all follow such instructions; the
+same messages of openzim/papers came back with one form, or with two in
+languages which need more. So a translation with one form is used for every
+count, one with two forms as a singular and a plural, and the check run in
+CI accepts both next to the exact number of forms of the language. The same
+check refuses what would break a message: a stray `@`, `{` or `|`, an empty
+text, a placeholder missing.
+
+Vuetify's own components have a few texts this interface shows ("Clear…",
+the empty list of a menu): they are translated with ours, under `components`
+in locale files, rather than shipping Vuetify's forty language packs in
+every ZIM for five texts.
+
+## D24 — The interface language can be chosen, once there is a choice
+
+The interface follows the language of the reader (#195). A menu in the top bar
+lets one choose another, the choice being remembered: it appears as soon as a
+second translation exists, and is absent until then. Translations are JSON
+files in `locales/`, in the format translatewiki.net handles; a script run in
+CI checks them (messages documented, placeholders, forms, unused messages).
+
+## D25 — No WebP polyfill
+
+The legacy pages shipped webp-hero for browsers without WebP, that is Safari
+before 14. The new interface cannot run there anyway: Vuetify 4 needs CSS
+cascade layers, hence Safari 15.4. The polyfill would be 350 kB in every ZIM
+for browsers which cannot show the page.

@@ -59,3 +59,7 @@ jobs:
       - name: Check eslint
         working-directory: ui
         run: npm run lint-check
+
+      - name: Check translation files
+        working-directory: ui
+        run: npm run check-locales

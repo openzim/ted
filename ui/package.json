@@ -18,7 +18,8 @@
     "lint-check": "eslint src/ e2e/",
     "format": "prettier --write src/ e2e/",
     "format-check": "prettier --check src/ e2e/",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "check-locales": "node scripts/check-locales.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.1",
@@ -35,6 +36,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@intlify/message-compiler": "^11.4.29",
     "@playwright/test": "^1.66.0",
     "@tsconfig/node26": "^26.0.2",
     "@types/jsdom": "^30.0.0",

@@ -60,3 +60,9 @@ The suites run in Chromium on five talks: the fallback player for browsers witho
 ## Translations
 
 `locales/en.json` is the reference; `locales/qqq.json` documents every message for translators. Any message added to `en.json` must be documented in `qqq.json`. Other languages are not to be edited by hand once the project is handled by [translatewiki.net](https://translatewiki.net).
+
+`npm run check-locales` (from `ui/`, also run in CI) checks that every message is documented and used, and that translations can be read by the interface: same placeholders as the message they translate, no stray `@`, `{` or `|`, no empty text, a sensible number of plural forms.
+
+Messages with a count have one form per plural category of the language, separated by `|`, in the order zero, one, two, few, many, other: English has two (one, other), Russian four, Arabic six, Japanese one. A translation with a single form is used for every count, one with two forms as a singular and a plural. Having nothing to count is a message of its own (`listing.none`), not a form.
+
+A language is offered in the menu of the top bar as soon as its file exists.

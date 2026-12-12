@@ -35,7 +35,7 @@ const count = computed(() => {
     <v-progress-linear v-if="isLoading" class="mt-8" indeterminate color="primary" />
     <template v-else>
       <p class="talk-listing__count" aria-live="polite">
-        {{ t('listing.count', { n: count }, talks.length) }}
+        {{ talks.length ? t('listing.count', { n: count }, talks.length) : t('listing.none') }}
       </p>
       <TalkGrid
         v-if="talks.length"
