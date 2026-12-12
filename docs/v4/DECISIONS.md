@@ -427,6 +427,9 @@ the person rather than only their talks.
 - Their talks are a list in pages like any other (`lists/speakers/<slug>`),
   so the page behaves as the page of a topic does. Searching and sorting only
   show from a dozen talks: most speakers have one or two.
+- All their talks are listed, whatever the language the reader lists talks
+  in: the reader asked for that speaker, and an empty page would say they
+  have no talk. Titles are still shown in the language of the reader.
 - What is said of a speaker is what TED says with their most recent talk.
 - No index of all speakers: thousands of names for the whole of TED, which
   nobody reads through; the search of the reader is the way in. This can be

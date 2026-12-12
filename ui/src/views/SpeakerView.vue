@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { mdiArrowLeft } from '@mdi/js'
 import TalkListing from '@/components/TalkListing.vue'
 import { useMainStore } from '@/stores/main'
 import type { SpeakerPage } from '@/types/zim'
+import { listShown, listStarts } from '@/utils/listReady'
 import { zimUrl } from '@/utils/paths'
 
 /**
@@ -22,6 +23,10 @@ const state = ref<'loading' | 'ready' | 'missing'>('loading')
 /** Talks from which searching and sorting are worth their room on the page */
 const ENOUGH_TO_FILTER = 12
 
+// The list of talks comes once the speaker is known: a reader coming back
+// here is scrolled where they were once it is shown, not before
+listStarts()
+
 watch(
   () => props.slug,
   async (slug) => {
@@ -37,6 +42,8 @@ watch(
       if (slug !== props.slug) return
       console.error(`Failed to load speaker ${slug}:`, error)
       state.value = 'missing'
+      // no list to wait for
+      listShown()
     }
   },
   { immediate: true }
@@ -50,9 +57,7 @@ watch(
   },
   { immediate: true }
 )
-onBeforeUnmount(() => {
-  document.title = store.config?.title ?? ''
-})
+// leaving, the next page names itself: nothing to put back
 </script>
 
 <template>
@@ -78,14 +83,15 @@ onBeforeUnmount(() => {
         <div>
           <h1 class="speaker__name">{{ speaker.name }}</h1>
           <p v-if="speaker.description" class="speaker__role">{{ speaker.description }}</p>
-          <p v-if="speaker.bio" class="speaker__bio">{{ speaker.bio }}</p>
         </div>
       </header>
+      <!-- under the picture, not next to it: it may be long, on a narrow screen -->
+      <p v-if="speaker.bio" class="speaker__bio" dir="auto">{{ speaker.bio }}</p>
       <!-- a list per speaker: what is searched for one is not for another -->
       <TalkListing
         :key="slug"
         :speaker="speaker"
-        :filters="speaker.talksCount > ENOUGH_TO_FILTER"
+        :filters="speaker.talksCount >= ENOUGH_TO_FILTER"
         @settings="store.isSettingsOpen = true"
       />
     </template>
@@ -96,9 +102,8 @@ onBeforeUnmount(() => {
 .speaker {
   display: flex;
   gap: 24px;
-  align-items: flex-start;
-  max-width: 860px;
-  margin: 24px 0 32px;
+  align-items: center;
+  margin: 24px 0 16px;
 }
 
 .speaker__photo {
@@ -122,7 +127,8 @@ onBeforeUnmount(() => {
 }
 
 .speaker__bio {
-  margin: 12px 0 0;
+  max-width: 860px;
+  margin: 0 0 32px;
   line-height: 1.5;
 }
 

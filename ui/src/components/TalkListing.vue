@@ -33,6 +33,7 @@ const {
   total,
   titleOf,
   titleLanguage,
+  listedLanguage,
   isLoading,
   isComplete,
   hasFailed,
@@ -42,7 +43,11 @@ const {
 } = useTalkListing(
   toRef((): ListScope | null => {
     if (props.speaker) {
-      return { list: speakerList(props.speaker.slug), count: props.speaker.talksCount }
+      return {
+        list: speakerList(props.speaker.slug),
+        count: props.speaker.talksCount,
+        anyLanguage: true
+      }
     }
     if (!props.topic) return null
     // the number of talks of a topic comes with topics
@@ -64,7 +69,8 @@ const count = computed(() => {
 
 /** Name of the language talks are listed in, in that language */
 const languageName = computed(() => {
-  const language = titleLanguage.value ? store.languagesByCode.get(titleLanguage.value) : null
+  // only said when talks are left out for it
+  const language = listedLanguage.value ? store.languagesByCode.get(listedLanguage.value) : null
   return language ? language.endonym || language.name : null
 })
 

@@ -220,6 +220,35 @@ test.describe('speaker page', () => {
     await expect(page.locator('h1.talk__title')).toBeVisible()
   })
 
+  test('is scrolled where the reader was when they come back to it', async ({ page }) => {
+    // a screen short enough for the page of a single talk to scroll
+    await page.setViewportSize({ width: 390, height: 420 })
+    await openStableTalk(page)
+    await page.locator('.talk__speaker-name a').first().click()
+    const card = page.locator('.talk-card').first()
+    await card.scrollIntoViewIfNeeded()
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    const scrolled = await page.evaluate(() => window.scrollY)
+    expect(scrolled).toBeGreaterThan(0)
+    await card.click()
+    await expect(page.locator('h1.talk__title')).toBeVisible()
+    await page.goBack()
+    await expect(page.locator('h1')).toHaveText(STABLE_TALK.speaker)
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrolled)
+  })
+
+  test('leaves the next page name itself', async ({ page }) => {
+    await openStableTalk(page)
+    await page.locator('.talk__speaker-name a').first().click()
+    await expect(page).toHaveTitle(`${STABLE_TALK.speaker} · TED tests`)
+    await page.getByRole('link', { name: 'Topics', exact: true }).click()
+    await expect(page).toHaveTitle('Topics · TED tests')
+    // the same from a talk
+    await openStableTalk(page)
+    await page.getByRole('link', { name: 'Topics', exact: true }).click()
+    await expect(page).toHaveTitle('Topics · TED tests')
+  })
+
   test('survives a reload, and leads back to all talks', async ({ page }) => {
     await openStableTalk(page)
     await page.locator('.talk__speaker-name a').first().click()

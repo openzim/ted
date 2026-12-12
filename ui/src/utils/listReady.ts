@@ -10,9 +10,13 @@
 let pending: Promise<void> | null = null
 let settle: (() => void) | null = null
 
-/** A list starts reading its talks */
+/**
+ * A list starts reading its talks, or will as soon as the page knows which
+ * list it is: the page of a speaker says so before its list is there.
+ */
 export function listStarts() {
-  settle?.()
+  // told twice for one list, by its page then by itself: one wait
+  if (pending) return
   pending = new Promise((resolve) => {
     settle = resolve
   })

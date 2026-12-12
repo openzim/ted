@@ -44,6 +44,11 @@ export interface ListScope {
   list: string
   /** its number of talks, null while it is not known */
   count: number | null
+  /**
+   * whether its talks are listed whatever their language: the talks of a
+   * speaker are few, and the reader asked for that speaker
+   */
+  anyLanguage?: boolean
 }
 
 /**
@@ -94,7 +99,7 @@ export function useTalkListing(scope: Ref<ListScope | null>) {
   const criteria = computed(() => ({
     query: choices.value.query,
     duration: choices.value.duration,
-    language: talkLanguage.value ?? ''
+    language: scope.value?.anyLanguage ? '' : (talkLanguage.value ?? '')
   }))
 
   function titleOf(talk: TalkPreview): string {
@@ -259,7 +264,9 @@ export function useTalkListing(scope: Ref<ListScope | null>) {
         wanted: 0,
         undated: [],
         oldestFirst: choices.value.sort === 'oldest',
-        language: criteria.value.language
+        // titles are shown in the language of the reader even when talks of
+        // all languages are listed
+        language: talkLanguage.value ?? ''
       }
       const wanted = isFirstReading ? rememberedCount() : BATCH_SIZE
       isFirstReading = false
@@ -311,6 +318,8 @@ export function useTalkListing(scope: Ref<ListScope | null>) {
     total,
     titleOf,
     titleLanguage: talkLanguage,
+    /** language talks are restricted to, null when all languages are listed */
+    listedLanguage: computed(() => criteria.value.language || null),
     isLoading,
     isComplete,
     hasFailed,

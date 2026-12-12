@@ -104,3 +104,15 @@ at and how.
   (kiwix-android, kiwix-js) darken pages by inverting their colours: a page
   already dark may come out light there. Dark pages were only looked at in
   Chromium, where every text was measured against its background.
+- **Who counts as one speaker.** Every speaker of the 465 talks sampled
+  during a review has a slug and a name on TED, one name per slug. Cases
+  which did not show up are handled as follows, without real data to check:
+  a speaker TED gives no slug to is named after their name, so two such
+  people with the same name, or names which only differ by their script,
+  would share a page; a name made of symbols only gets no page. People who
+  host a talk count as its speakers, as on TED. Slugs holding `?`, `#` or `%`
+  would break the address of their page: none exists today.
+- **Speaker pages at full size.** Measured on files made up for 7700 talks
+  and 6000 speakers: 18,000 more small files, 4 MB more in the ZIM before
+  videos, three more seconds to write them. Each speaker also adds an entry
+  to what readers count as articles of the ZIM.

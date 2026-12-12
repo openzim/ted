@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import TalkPlayer from '@/components/TalkPlayer.vue'
 import TalkSuggestion from '@/components/TalkSuggestion.vue'
@@ -123,9 +123,7 @@ watch(
   },
   { immediate: true }
 )
-onBeforeUnmount(() => {
-  document.title = store.config?.title ?? ''
-})
+// leaving, the next page names itself: putting a title back here would undo it
 </script>
 
 <template>

@@ -53,10 +53,35 @@ describe('SpeakerView', () => {
     expect(zim.fetched('lists/')).toEqual(['lists/speakers/jane_doe/0'])
   })
 
+  it('lists their talks whatever the language the reader lists talks in', async () => {
+    // the reader came for this speaker: an empty page would say they have no talk
+    const talks = [makeTalk('0', { title: 'Only in English' })]
+    const zim = serveZim(talks, { speakers: [{ ...jane, talks: ['0'] }] })
+    const { pinia } = makeStore({
+      config: zim.config,
+      topics: zim.topics,
+      settings: { talkLanguage: 'fr' }
+    })
+    const router = makeRouter()
+    router.push('/speakers/jane_doe')
+    await router.isReady()
+    const wrapper = mount(SpeakerView, {
+      props: { slug: 'jane_doe' },
+      global: { plugins: [pinia, router] }
+    })
+    await flushPromises()
+    expect(wrapper.findAll('.talk-card__title').map((title) => title.text())).toEqual([
+      'Only in English'
+    ])
+    expect(wrapper.find('.talk-listing__count').text()).toBe('1 talk')
+    // nothing is left out for its language: nothing to say about it
+    expect(wrapper.find('.talk-listing__language').exists()).toBe(false)
+  })
+
   it('leaves search and sort out for a few talks, and offers them for many', async () => {
     const few = await mountView('jane_doe', 3)
     expect(few.wrapper.find('input[type="search"]').exists()).toBe(false)
-    const many = await mountView('jane_doe', 20)
+    const many = await mountView('jane_doe', 12)
     expect(many.wrapper.find('input[type="search"]').exists()).toBe(true)
   })
 

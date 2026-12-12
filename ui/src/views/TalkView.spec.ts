@@ -149,8 +149,10 @@ describe('TalkView', () => {
   it('names the page after the talk, for the history of readers', async () => {
     const { wrapper } = await mountView()
     expect(document.title).toBe('A talk · TED tests')
+    // leaving, the next page names itself: the title it set is not undone here
+    document.title = 'Topics · TED tests'
     wrapper.unmount()
-    expect(document.title).toBe('TED tests')
+    expect(document.title).toBe('Topics · TED tests')
   })
 
   it('tells the language of what comes from TED', async () => {
