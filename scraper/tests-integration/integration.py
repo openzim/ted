@@ -208,7 +208,9 @@ def test_titles(zim: Archive, config: schemas.Config, talks: list[schemas.TalkPr
     assert STABLE_TALK_ID not in titles["en"]
 
 
-def test_every_talk_is_complete(zim: Archive, talks: list[schemas.TalkPreview]):
+def test_every_talk_is_complete(
+    zim: Archive, config: schemas.Config, talks: list[schemas.TalkPreview]
+):
     for preview in talks:
         talk = schemas.TalkDetail.model_validate(
             read_json(zim, f"talks/{preview.slug}.json")
@@ -230,6 +232,21 @@ def test_every_talk_is_complete(zim: Archive, talks: list[schemas.TalkPreview]):
             assert speaker.name
             if speaker.photo_path:
                 assert zim.get_item(speaker.photo_path).mimetype == "image/webp"
+            # speakers have a page of their own, listing their talks
+            assert speaker.slug
+            page = schemas.SpeakerPage.model_validate(
+                read_json(zim, f"speakers/{speaker.slug}.json")
+            )
+            assert page.name == speaker.name
+            their_talks = read_list(
+                zim, config, f"lists/speakers/{speaker.slug}", page.talks_count
+            )
+            assert len(their_talks) == page.talks_count
+            assert preview in their_talks
+            # which readers find through their search
+            search_entry = zim.get_item(f"index/speaker-{speaker.slug}")
+            assert search_entry.title == speaker.name
+            assert f"#/speakers/{speaker.slug}" in bytes(search_entry.content).decode()
 
         for subtitle in talk.subtitles:
             content = bytes(zim.get_item(subtitle.path).content)

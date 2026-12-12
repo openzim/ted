@@ -550,6 +550,7 @@ def test_add_listings(make_scraper, tmp_path):
     assert [topic.name for topic in detail.topics] == ["science", "art"]
     assert detail.speakers == [
         schemas.SpeakerInfo(
+            slug="jane_doe",
             name="Jane Doe",
             description="Scientist",
             bio="Jane Doe studies things.",
@@ -569,6 +570,23 @@ def test_add_listings(make_scraper, tmp_path):
     )
     assert bare.thumbnail_path is None
     assert bare.speakers[0].photo_path is None
+
+    # the speaker of the three talks: who they are, and their talks
+    speaker = schemas.SpeakerPage.model_validate_json(
+        (folder / "speakers" / "jane_doe.json").read_text()
+    )
+    assert (speaker.name, speaker.description, speaker.talks_count) == (
+        "Jane Doe",
+        "Scientist",
+        3,
+    )
+    # one of their talks came without their photo: it is there all the same
+    assert speaker.photo_path == "speakers/jane_doe.webp"
+    assert [talk.slug for talk in read_list("lists/speakers/jane_doe")] == [
+        "newer",
+        "older",
+        "undated",
+    ]
 
     # keys are camelCase in files
     raw = json.loads((folder / "talks" / "older.json").read_text())
