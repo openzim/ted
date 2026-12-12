@@ -48,6 +48,8 @@ class Config(ZimModel):
     # set when mode is "playlist"
     playlist: PlaylistInfo | None
     talks_count: int
+    # number of talks per page of a list, see TalksPage
+    page_size: int
     # languages of the talks, most used first
     languages: list[LanguageInfo]
     # interface language forced when building the ZIM, None to follow the reader's
@@ -75,6 +77,9 @@ class TalkPreview(ZimModel):
     """What lists of talks show about a talk"""
 
     id: str
+    # position of the talk among all talks, most recently published first: tells
+    # which page of titles holds its title in a language, see TitlesPage
+    rank: int
     slug: str
     # in the talk's default language: English if translated to, audio language else
     title: str
@@ -91,17 +96,31 @@ class TalkPreview(ZimModel):
     topics: list[str]
 
 
-class Talks(ZimModel):
-    """talks.json: all talks of the ZIM, most recently published first"""
+class TalksPage(ZimModel):
+    """<list>/<page>.json: a page of a list of talks
+
+    Lists are cut in pages of `Config.page_size` talks, numbered from 0, so
+    that the interface never has to load all talks at once:
+
+    - lists/all/newest: all talks, most recently published first
+    - lists/all/popular: all talks, most viewed first
+    - lists/topics/<slug>: talks of a topic, most recently published first
+
+    The number of pages of a list follows from its number of talks
+    (`Config.talks_count`, `TopicInfo.talks_count`); a list without talk has
+    one empty page.
+    """
 
     talks: list[TalkPreview]
 
 
-class Titles(ZimModel):
-    """titles/<language>.json: titles of talks in one language, by talk ID
+class TitlesPage(ZimModel):
+    """titles/<language>/<page>.json: titles of talks in one language, by talk ID
 
-    Only for the talks whose title in this language is not the one of
-    talks.json: a talk which is not listed has its default title.
+    Page N holds the titles of the talks of page N of lists/all/newest, that is
+    of the talks whose rank is in [N * page_size, (N + 1) * page_size). Only
+    for the talks whose title in this language is not their default title: a
+    talk which is not listed has its default title.
     """
 
     language: str
@@ -159,8 +178,9 @@ class TalkDetail(ZimModel):
     translations: dict[str, TalkTranslation]
     topics: list[TopicRef]
     subtitles: list[SubtitleInfo]
-    # slugs of related talks which are in the ZIM
-    related: list[str]
+    # what to watch next: talks of the ZIM which TED relates to this one, then
+    # talks sharing its topics
+    suggested: list[TalkPreview]
     video_path: str
     # None when TED has no picture for the talk
     thumbnail_path: str | None

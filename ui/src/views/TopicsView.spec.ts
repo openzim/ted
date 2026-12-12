@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import TopicsView from './TopicsView.vue'
 import TopicView from './TopicView.vue'
-import { makeRouter, makeStore, makeTalk } from '@/testing/fixtures'
+import { makeRouter, makeStore, makeTalk, serveZim } from '@/testing/fixtures'
 
 const topics = [
   { slug: 'science', name: 'science', talksCount: 9 },
@@ -12,14 +12,17 @@ const topics = [
 ]
 
 async function mountView(component: typeof TopicsView | typeof TopicView, props = {}) {
-  const { pinia } = makeStore({
-    topics,
-    talks: [makeTalk('1', { topics: ['global+issues'] }), makeTalk('2', { topics: ['ai'] })]
-  })
+  const zim = serveZim([
+    makeTalk('1', { topics: ['global+issues'] }),
+    makeTalk('2', { topics: ['ai'] })
+  ])
+  const { pinia } = makeStore({ config: zim.config, topics })
   const router = makeRouter()
   router.push('/')
   await router.isReady()
-  return mount(component, { props, global: { plugins: [pinia, router] } })
+  const wrapper = mount(component, { props, global: { plugins: [pinia, router] } })
+  await flushPromises()
+  return wrapper
 }
 
 describe('TopicsView', () => {
@@ -28,6 +31,13 @@ describe('TopicsView', () => {
     const pills = wrapper.findAll('.topic-pill').map((pill) => pill.text().replace(/\s+/g, ' '))
     expect(pills).toEqual(['AI 4', 'Éducation 1', 'Global issues 2', 'Science 9'])
     expect(wrapper.text()).toContain('4 topics')
+  })
+
+  it('leads back to all talks', async () => {
+    const wrapper = await mountView(TopicsView)
+    const back = wrapper.find('a.page__back')
+    expect(back.text()).toBe('All talks')
+    expect(back.attributes('href')).toBe('/')
   })
 
   it('links to the page of each topic, whatever its slug holds', async () => {
@@ -53,7 +63,7 @@ describe('TopicView', () => {
     const wrapper = await mountView(TopicView, { slug: 'global+issues' })
     expect(wrapper.find('h1').text()).toBe('Global issues')
     expect(wrapper.findAll('.talk-card')).toHaveLength(1)
-    expect(wrapper.find('.topic__back').attributes('href')).toBe('/topics')
+    expect(wrapper.find('.page__back').attributes('href')).toBe('/topics')
   })
 
   it('says so when the topic is not in the ZIM', async () => {

@@ -3,7 +3,6 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { mdiMagnify } from '@mdi/js'
 import type { ListingChoices } from '@/composables/useTalkListing'
-import { useMainStore } from '@/stores/main'
 import { DURATIONS, SORTS } from '@/utils/listing'
 
 /** Milliseconds without typing before the list follows the search field */
@@ -13,7 +12,6 @@ const props = defineProps<{ choices: ListingChoices }>()
 const emit = defineEmits<{ choose: [patch: Partial<ListingChoices>] }>()
 
 const { t } = useI18n()
-const store = useMainStore()
 
 // The search field has a life of its own between two updates of the list
 const query = ref(props.choices.query)
@@ -45,27 +43,6 @@ const durationItems = computed(() => [
     title: t(`listing.duration.${value.replace('+', 'plus')}`)
   }))
 ])
-
-// U+2068 and U+2069 isolate the name: the count stays on the same side of a
-// name written right to left as of the others
-const languageItems = computed(() =>
-  (store.config?.languages ?? []).map((language) => ({
-    value: language.code,
-    // readers look for their language under its own name
-    title: `\u2068${language.endonym || language.name}\u2069 (${language.talksCount})`
-  }))
-)
-
-// The language menu holds the name of the language chosen. What the reader
-// types must replace it, not be appended to it: the name is selected whenever
-// the field is entered, clicked or tapped. Nobody edits the name of a language.
-function selectLanguageText(event?: Event) {
-  const target = (event?.target ?? document.activeElement) as HTMLInputElement | null
-  if (target?.tagName === 'INPUT') target.select()
-}
-
-// a ZIM in one language has nothing to choose from
-const hasLanguages = computed(() => (store.config?.languages.length ?? 0) > 1)
 </script>
 
 <template>
@@ -93,24 +70,6 @@ const hasLanguages = computed(() => (store.config?.languages.length ?? 0) > 1)
       bg-color="surface"
       hide-details
       @update:model-value="emit('choose', { sort: $event })"
-    />
-    <v-autocomplete
-      v-if="hasLanguages"
-      class="talk-filters__select talk-filters__select--language"
-      :model-value="choices.language || null"
-      :items="languageItems"
-      :label="t('listing.language.label')"
-      :placeholder="t('listing.language.any')"
-      persistent-placeholder
-      variant="outlined"
-      density="comfortable"
-      bg-color="surface"
-      hide-details
-      auto-select-first
-      clearable
-      @update:focused="(focused: boolean) => focused && selectLanguageText()"
-      @click="selectLanguageText"
-      @update:model-value="emit('choose', { language: $event ?? '' })"
     />
     <v-select
       class="talk-filters__select"
@@ -141,20 +100,11 @@ const hasLanguages = computed(() => (store.config?.languages.length ?? 0) > 1)
   flex: 1 1 150px;
 }
 
-.talk-filters__select--language {
-  flex: 1 1 200px;
-}
-
-/* on a phone: the search, then two menus side by side, then the language */
+/* on a phone: the search, then the two menus side by side */
 @media (max-width: 600px) {
   .talk-filters__select {
     flex: 1 1 40%;
     min-width: 0;
-  }
-
-  .talk-filters__select--language {
-    order: 1;
-    flex-basis: 100%;
   }
 }
 </style>

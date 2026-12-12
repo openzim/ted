@@ -5,11 +5,24 @@
  */
 
 export const CONFIG_PATH = './config.json'
-export const TALKS_PATH = './talks.json'
 export const TOPICS_PATH = './topics.json'
 
-export function titlesPath(language: string): string {
-  return `./titles/${language}.json`
+/** Sets of pages listing all talks, in the orders readers can ask for */
+export const ALL_NEWEST = 'lists/all/newest'
+export const ALL_POPULAR = 'lists/all/popular'
+
+/** Set of pages listing the talks of a topic, most recent first */
+export function topicList(slug: string): string {
+  return `lists/topics/${slug}`
+}
+
+export function listPagePath(list: string, page: number): string {
+  return `./${list}/${page}.json`
+}
+
+/** Titles in a language of the talks of a page of the list of all talks */
+export function titlesPagePath(language: string, page: number): string {
+  return `./titles/${language}/${page}.json`
 }
 
 export function talkPath(slug: string): string {

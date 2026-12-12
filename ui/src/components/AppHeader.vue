@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
-import LocaleSwitcher from '@/components/LocaleSwitcher.vue'
+import { mdiCog } from '@mdi/js'
 import { useMainStore } from '@/stores/main'
 
 const { t } = useI18n()
@@ -40,7 +40,13 @@ function backToTop(name: string) {
           {{ t('nav.topics') }}
         </RouterLink>
       </nav>
-      <LocaleSwitcher />
+      <v-btn
+        :icon="mdiCog"
+        variant="text"
+        :aria-label="t('settings.title')"
+        class="app-header__settings"
+        @click="store.isSettingsOpen = true"
+      />
     </v-container>
   </v-app-bar>
 </template>

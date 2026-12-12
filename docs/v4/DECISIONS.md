@@ -156,7 +156,7 @@ embedded in every ZIM. The interface used twelve of them. It now loads
 is 143 kB. Rejected: a Sass settings file trimming Vuetify's utilities map,
 which needs a Sass toolchain for the same result.
 
-## D15 — Lists of talks are filtered in the browser, from one file
+## D15 — Lists of talks are filtered in the browser, from one file (superseded by D27)
 
 `talks.json` holds one short entry per talk, and every list (home, topic,
 search, filters, sorts) is computed from it in memory. For the largest ZIM
@@ -177,8 +177,9 @@ title of their talk: the English file, which would otherwise repeat
 
 ## D16 — What a reader chooses lives in the address
 
-Search, language, duration and order are query parameters of the route
-(`#/?q=…&lang=…`). Coming back from a talk restores the list as it was,
+Search, duration and order are query parameters of the route
+(`#/?q=…&duration=…`); the language was one too until it became a setting
+(D28). Coming back from a talk restores the list as it was,
 including how far it had been scrolled: the number of talks shown is kept in
 the entry of the browser's history, so this survives a reload, while any new
 visit of the same address starts from the top. A filtered list can be
@@ -186,7 +187,7 @@ bookmarked where the reader exposes the address of the page (the viewer of
 kiwix-serve keeps its own). Typing in the search replaces the current history entry instead
 of adding one per letter.
 
-## D17 — Language of titles
+## D17 — Language of titles (superseded by D28)
 
 Talks are not hidden according to the language of the reader: by default all
 talks of the ZIM are listed. Titles are shown in the language talks are
@@ -195,7 +196,7 @@ titles in it, else in the default language of each talk (English when
 translated to, its own language otherwise). This answers #195 without making
 talks disappear for readers whose language has few translations.
 
-## D18 — Subtitles are chosen below the video, not only in the player (#236)
+## D18 — Subtitles are chosen below the video, not only in the player (#236) (superseded by D28)
 
 Video.js 10 keeps its captions menu inside the shadow DOM of its skin. Measured
 on a 390 pixels wide screen: entries 32 pixels high, in a list showing three of
@@ -225,7 +226,8 @@ TED relates three talks to each talk, which are rarely in a ZIM about one
 topic. The page shows those which are, then completes up to eight with talks
 sharing topics with the talk, a topic weighing the less the more talks have
 it: two talks about origami have more in common than two talks about
-technology. Computed in the browser from `talks.json`, no extra data.
+technology. First computed in the browser from the list of all talks, now by
+the scraper and stored with each talk (D27).
 
 ## D22 — Legacy Hindi strings are not carried over
 
@@ -315,3 +317,88 @@ so:
 - when every talk TED has subtitles for ends up without any (five talks at
   least), the run fails: this is TED changing something, and a ZIM without
   subtitles would not be noticed.
+
+## D27 — Lists come in pages, never as a whole (supersedes D15)
+
+D15 had the interface fetch one file describing every talk, then search,
+filter and sort in memory. Measured on 7000 talks, that file is 3.9 MB (half
+a megabyte compressed in the ZIM), fetched before anything shows, and it is
+1.5 kB for five talks only because five talks is nothing. The maintainer
+asked for the approach of openzim/papers instead: nothing big to load the
+interface.
+
+The scraper now writes lists as sets of pages of 120 talks (about 50 kB):
+all talks most recent first, all talks most viewed first, and the talks of
+each topic. Titles in each language are cut the same way, a page of titles
+covering the talks of the same page of the list of all talks; each talk
+carries its rank so that its page of titles can be found wherever the talk
+is listed. What to watch after a talk is computed by the scraper and stored
+with the talk.
+
+The interface reads pages one after the other and stops as soon as it has a
+batch of 24 talks to show:
+
+- no search nor filter: one page, whatever the size of the ZIM;
+- oldest first: the list by date, read from its end;
+- most viewed in a topic: the pages of the topic are all read, then sorted
+  (the largest topic is a fifth of all talks);
+- search, duration, language: pages are read until enough talks match. A
+  search for something rare ends up reading every page, about 4 MB in all for
+  the whole of TED: only who searches pays, and progressively.
+
+Consequences accepted:
+
+- the number of talks of a filtered list is only shown once all pages have
+  been read; it is known from the start otherwise. The language of the reader
+  is such a filter: the number is still known for the list of all talks (each
+  language knows its own) and for a topic when all talks are in that language,
+  as with English in most ZIMs;
+- titles in a language are fetched for the talks about to be shown: one small
+  file when talks come by date, up to one per talk when they come by views;
+- sorting by title is gone: it needs every title of the language at hand.
+  ted.com does not offer it either;
+- talks duplicated across lists make the JSON of a full ZIM some 30 MB before
+  compression, next to tens of gigabytes of video.
+
+Rejected: keeping one compact index for search, fetched on demand. It is the
+same megabytes in one piece, with nothing to show until it has arrived.
+
+## D28 — Languages and subtitles are settings (supersedes D18 and part of D17)
+
+The talk page had two menus under the video: subtitles (D18) and the language
+to read the talk in. The maintainer found them ugly and repeated on every
+page, for choices which are the same for all talks and already follow the
+language of the reader. They are now in a dialog of settings opened from the
+top bar:
+
+- **Language of talks**: "my language" (default: when talks exist in it),
+  "all languages", or a language of the ZIM. "My language" is the first
+  language of the browser the ZIM has talks in, after the one chosen for the
+  interface if any: the interface itself exists in far fewer languages than
+  talks, so its language alone would not tell. Lists show the talks available
+  in it, under their title in it; talks are presented in it. A line next to
+  the number of talks reminds that the list is restricted, and opens the
+  settings.
+- **Subtitles**: automatic (shown when a talk is not spoken in the language
+  it is read in), off, or a language.
+- **Language of the interface**, once it exists in more than one (was D24's
+  menu of the top bar).
+
+This is also the answer to #236 now: lists of languages are in the dialog,
+with entries 48 pixels high which can be searched; the small captions menu of
+the player remains for a change on the spot. The language filter of lists and
+the per-list language of titles (D17) are replaced by the setting: by
+default a reader sees the talks available in their language, as the legacy
+pages did and as #195 asks.
+
+Three things found when the dialog was reviewed and tried:
+
+- its choices are named shortly ("My language", "Automatic"), what they do
+  being told under the field: long names did not fit small phones and made
+  the dialog look more complicated than it is;
+- a language chosen while reading another ZIM (settings are shared by the
+  ZIMs of a same server) and absent from this one counts as the automatic
+  choice;
+- settings are written on top of what is stored, so that two tabs do not
+  undo each other's choices; a tab does not follow a change made in another
+  one until it is reloaded.

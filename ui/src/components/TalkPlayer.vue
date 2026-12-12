@@ -6,16 +6,16 @@
  * Ported from openzim/youtube (zimui/src/components/video/VideoPlayer.vue),
  * GPL-3.0 like this project.
  *
- * Subtitles are chosen in the menu below the video. The skin has its own choice
- * (the captions button and the settings menu of the control bar), which keeps
- * working and is the one available in fullscreen, but its entries are 32 pixels
- * high, in a list showing three of them at a time on a phone, and it lives in
- * the shadow DOM of the skin where a page cannot style it: too small for a
- * finger among 30 to 60 languages (#236).
+ * Subtitles shown at first are told by the page (`defaultSubtitle`), which
+ * takes them from the preferences of the reader: these are set in the settings
+ * of the application, in lists fit for fingers. The skin has its own choice
+ * (the captions button and the settings menu of the control bar), good for a
+ * change on the spot, but its entries are 32 pixels high, in a list showing
+ * three of them at a time on a phone, and it lives in the shadow DOM of the
+ * skin where a page cannot style it: too small to be the only way among 30 to
+ * 60 languages (#236).
  */
 import { computed, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { mdiSubtitlesOutline } from '@mdi/js'
 import '@videojs/html/video/player'
 import '@videojs/html/video/skin'
 import type { SubtitleInfo } from '@/types/zim'
@@ -46,8 +46,6 @@ const emit = defineEmits<{
   'subtitle-change': [code: string | null]
 }>()
 
-const { t } = useI18n()
-
 /** What both a `<video>` and the ogv.js element give about their text tracks */
 type MediaElement = HTMLElement & { textTracks?: TextTrackList }
 
@@ -77,11 +75,6 @@ watch(
   { immediate: true }
 )
 
-const choices = computed(() => [
-  { title: t('player.subtitles.off'), value: OFF },
-  ...props.subtitles.map((subtitle) => ({ title: subtitle.name, value: subtitle.code }))
-])
-
 function isSubtitles(track: TextTrack): boolean {
   return track.kind === 'subtitles' || track.kind === 'captions'
 }
@@ -96,11 +89,74 @@ function show(code: string) {
     const mode = code !== OFF && track.language === code ? 'showing' : 'disabled'
     if (track.mode !== mode) track.mode = mode
   }
+  liftCues()
+}
+
+/** Height the controls of the player take at the bottom of the video, in pixels */
+const CONTROLS_HEIGHT = 56
+/**
+ * Height of a line of subtitles, as a share of the height of the video: what
+ * Chromium does, measured. A browser with taller lines moves subtitles a bit
+ * higher.
+ */
+const LINE_HEIGHT = 0.0575
+
+/** The part of the skin which tells whether its controls show */
+let skinContainer: Element | null = null
+const skinObserver =
+  typeof MutationObserver === 'undefined' ? null : new MutationObserver(() => liftCues())
+
+/** Whether the controls of the player show; they are taken to when the skin does not tell */
+function controlsShow(): boolean {
+  if (!skinContainer?.isConnected) {
+    const skin = mediaEl.value?.closest('video-skin')
+    skinContainer = skin?.shadowRoot?.querySelector('media-container') ?? null
+    if (skinContainer) {
+      skinObserver?.disconnect()
+      skinObserver?.observe(skinContainer, {
+        attributes: true,
+        attributeFilter: ['data-controls-visible']
+      })
+    }
+  }
+  return skinContainer ? skinContainer.hasAttribute('data-controls-visible') : true
+}
+
+/**
+ * Browsers draw subtitles at the very bottom of the video, which is where the
+ * controls of the player show. While these show, subtitles are moved up by as
+ * many lines as it takes to clear them; they come back down, a line above the
+ * edge, when the controls hide. This is told to each cue, the one way all
+ * browsers understand.
+ */
+function liftCues() {
+  let lines = 1
+  if (controlsShow()) {
+    const height = mediaEl.value?.clientHeight || 360
+    lines = Math.ceil(CONTROLS_HEIGHT / (height * LINE_HEIGHT))
+  }
+  // counted from the bottom, where -1 is the last line; browsers keep a line
+  // of margin of their own, which does not count as moving up
+  const line = -(lines + 2)
+  for (const track of subtitleTracks()) {
+    if (track.mode !== 'showing') continue
+    for (const cue of Array.from(track.cues ?? []) as VTTCue[]) {
+      if (cue.line !== line) cue.line = line
+    }
+  }
 }
 
 /** Follow what was chosen with the controls of the player */
 function onTracksChange() {
-  const code = subtitleTracks().find((track) => track.mode === 'showing')?.language ?? OFF
+  liftCues()
+  const showing = subtitleTracks().filter((track) => track.mode === 'showing')
+  // browsers may turn on subtitles of their own language next to those asked
+  // for (Chromium does, once tracks are loaded): the controls never show two
+  if (showing.length > 1 && showing.some((track) => track.language === selected.value)) {
+    show(selected.value)
+    return
+  }
+  const code = showing[0]?.language ?? OFF
   if (code === selected.value) return
   selected.value = code
   emit('subtitle-change', code === OFF ? null : code)
@@ -127,7 +183,15 @@ watch(
     show(selected.value)
     const tracks = element.textTracks
     tracks?.addEventListener('change', onTracksChange)
-    onCleanup(() => tracks?.removeEventListener('change', onTracksChange))
+    // lines are a share of the height of the video: full screen changes it
+    const resizing = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(liftCues)
+    resizing?.observe(element)
+    onCleanup(() => {
+      tracks?.removeEventListener('change', onTracksChange)
+      resizing?.disconnect()
+      skinObserver?.disconnect()
+      skinContainer = null
+    })
   },
   { flush: 'post' }
 )
@@ -167,6 +231,7 @@ defineExpose({
             :src="zimUrl(subtitle.path)"
             :srclang="subtitle.code"
             :label="subtitle.name"
+            @load="liftCues"
           />
         </video>
         <ogvjs-video
@@ -186,23 +251,11 @@ defineExpose({
             :src="zimUrl(subtitle.path)"
             :srclang="subtitle.code"
             :label="subtitle.name"
+            @load="liftCues"
           />
         </ogvjs-video>
       </video-skin>
     </video-player>
-
-    <v-select
-      v-if="subtitles.length"
-      class="talk-player__subtitles"
-      :model-value="selected"
-      :items="choices"
-      :label="t('player.subtitles.label')"
-      :prepend-inner-icon="mdiSubtitlesOutline"
-      variant="outlined"
-      bg-color="surface"
-      hide-details
-      @update:model-value="choose"
-    />
   </div>
 </template>
 
@@ -231,26 +284,5 @@ defineExpose({
   width: 100%;
   height: 100%;
   background: #000;
-}
-
-/*
- * Subtitles drawn by the browser sit at the bottom of the video, under the
- * controls whenever these show: lift them above, where the fallback player
- * draws its own. Browsers without this pseudo-element keep theirs at the bottom.
- */
-.talk-player__media::-webkit-media-text-track-container {
-  /* the height of the controls, which does not follow the size of the video */
-  transform: translateY(-3.75rem);
-}
-
-.talk-player__subtitles {
-  max-width: 360px;
-  margin-top: 12px;
-}
-
-@media (max-width: 600px) {
-  .talk-player__subtitles {
-    max-width: none;
-  }
 }
 </style>

@@ -1,4 +1,15 @@
-import { cardTitles, expect, listedTalks, open, STABLE_TALK, test } from './fixtures'
+import {
+  cardTitles,
+  chooseSetting,
+  closeSettings,
+  expect,
+  listedTalks,
+  open,
+  openSettings,
+  STABLE_TALK,
+  talksInEnglish,
+  test
+} from './fixtures'
 
 test.describe('home page', () => {
   test('presents the ZIM and lists its talks', async ({ page }) => {
@@ -47,20 +58,25 @@ test.describe('home page', () => {
     await expect(page).not.toHaveURL(/q=/)
   })
 
+  test('shows its first talks from one small file', async ({ page }) => {
+    const fetched: string[] = []
+    page.on('request', (request) => {
+      if (request.url().endsWith('.json')) fetched.push(request.url().split('/content/')[1])
+    })
+    await open(page)
+    await expect(page.locator('.talk-card').first()).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    const lists = fetched.filter((url) => url.includes('/lists/'))
+    expect(lists).toHaveLength(1)
+    expect(lists[0]).toMatch(/lists\/all\/newest\/0\.json$/)
+  })
+
   test('sorts talks', async ({ page }) => {
     await open(page)
     await expect(page.locator('.talk-card').first()).toBeVisible()
-    const talks = await listedTalks(page)
+    const talks = await talksInEnglish(page)
     // most recent first unless asked otherwise
     expect(await cardTitles(page)).toEqual(talks.map((talk) => talk.title))
-
-    await open(page, '/?sort=title')
-    await expect(page.locator('.talk-card')).toHaveCount(talks.length)
-    const titles = await cardTitles(page)
-    const sorted = [...titles].sort((a, b) =>
-      a.localeCompare(b, undefined, { sensitivity: 'base' })
-    )
-    expect(titles).toEqual(sorted)
 
     await open(page, '/?sort=oldest')
     await expect(page.locator('.talk-card__title').first()).toHaveText(
@@ -80,7 +96,7 @@ test.describe('home page', () => {
 
   test('filters talks on their duration', async ({ page }) => {
     await open(page)
-    const talks = await listedTalks(page)
+    const talks = await talksInEnglish(page)
     const ranges: [string, number, number][] = [
       ['0-6', 0, 6],
       ['6-12', 6, 12],
@@ -101,26 +117,56 @@ test.describe('home page', () => {
     }
   })
 
-  test('lists talks of a language with their title in that language', async ({ page }) => {
-    await open(page, '/?lang=fr')
+  test('lists the talks of the language chosen in the settings, titled in it', async ({ page }) => {
+    // all talks at first, whatever the language of the reader
+    await open(page)
+    await openSettings(page)
+    await chooseSetting(page, 'Language of talks', 'All', 'All languages')
+    await closeSettings(page)
+    await expect(page.locator('.talk-listing__language')).toHaveCount(0)
     await expect(page.locator('.talk-card').first()).toBeVisible()
+    const all = (await cardTitles(page)).length
+    await openSettings(page)
+    await chooseSetting(page, 'Language of talks', 'Fran', 'Français')
+    await closeSettings(page)
+    // the stable talk is translated to French, and shown so
+    await expect(page.locator('.talk-card__title', { hasText: STABLE_TALK.title })).toHaveCount(0)
     const titles = await cardTitles(page)
     // those talks, and no other
     const inFrench = (await listedTalks(page)).filter((talk) => talk.languages.includes('fr'))
     expect(inFrench.length).toBeGreaterThanOrEqual(1)
     expect(titles).toHaveLength(inFrench.length)
-    // the stable talk is translated to French, and shown so
-    expect(titles).not.toContain(STABLE_TALK.title)
+    expect(all).toBe((await listedTalks(page)).length)
     expect(titles.join(' ')).toMatch(/religion/i)
+    await expect(page.locator('.talk-listing__language')).toHaveText('Talks available in Français')
+
+    // the choice is kept for the next visit
+    await page.reload()
+    await expect(page.locator('.talk-listing__language')).toBeVisible()
+    expect(await cardTitles(page)).toEqual(titles)
+
+    // the reminder leads back to the settings
+    await page.locator('.talk-listing__language').click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await chooseSetting(page, 'Language of talks', 'All', 'All languages')
+    await closeSettings(page)
+    await expect(page.locator('.talk-card')).toHaveCount(all)
   })
 
   test('comes back from a talk to the list as it was', async ({ page }) => {
     await open(page, '/?sort=oldest')
-    await page.locator('.talk-card').first().click()
+    // from the last talk, down the page
+    const last = page.locator('.talk-card').last()
+    await last.scrollIntoViewIfNeeded()
+    const scrolled = await page.evaluate(() => window.scrollY)
+    expect(scrolled).toBeGreaterThan(0)
+    await last.click()
     await expect(page.locator('h1.talk__title')).toBeVisible()
     await page.goBack()
     await expect(page).toHaveURL(/sort=oldest/)
     await expect(page.locator('.talk-card').first()).toBeVisible()
+    // scrolled where the reader was
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrolled)
   })
 })
 
@@ -135,7 +181,7 @@ test.describe('topics', () => {
     await expect(page.locator('h1')).toHaveText(name)
     await expect(page.locator('.talk-card').first()).toBeVisible()
     // its talks, and no other
-    const talks = await listedTalks(page)
+    const talks = await talksInEnglish(page)
     const expected = talks.filter((talk) => talk.topics.includes(decodeURIComponent(slug)))
     expect(await cardTitles(page)).toEqual(expected.map((talk) => talk.title))
   })
@@ -143,6 +189,10 @@ test.describe('topics', () => {
   test('are all listed, and can be searched', async ({ page }) => {
     await open(page, '/topics')
     await expect(page.locator('h1')).toHaveText('Topics')
+    // a way back to all talks, as pages of topics have one to all topics
+    await page.getByRole('link', { name: 'All talks' }).click()
+    await expect(page.locator('.talk-card').first()).toBeVisible()
+    await page.goBack()
     expect(await page.locator('.topic-pill').count()).toBeGreaterThanOrEqual(10)
     await page.getByRole('searchbox').fill('hinduism')
     await expect(page.locator('.topic-pill')).toHaveCount(1)

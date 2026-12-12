@@ -3,6 +3,7 @@ import { onMounted, ref, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterView, useRoute } from 'vue-router'
 import AppHeader from '@/components/AppHeader.vue'
+import SettingsDialog from '@/components/SettingsDialog.vue'
 import { useMainStore } from '@/stores/main'
 import { topicLabel } from '@/utils/topics'
 
@@ -27,12 +28,12 @@ watchEffect(() => {
   document.title = pageTitle ? `${pageTitle} · ${zimTitle}` : zimTitle
 })
 
-// Lists of talks and of topics are needed by most pages, and are fetched once
+// Topics are needed by most pages, and are fetched once
 onMounted(async () => {
   try {
-    await Promise.all([store.fetchTalks(), store.fetchTopics()])
+    await store.fetchTopics()
   } catch (error) {
-    console.error('Failed to load talks:', error)
+    console.error('Failed to load topics:', error)
     failed.value = true
   }
 })
@@ -41,6 +42,7 @@ onMounted(async () => {
 <template>
   <v-app>
     <AppHeader />
+    <SettingsDialog />
     <v-main>
       <v-container v-if="failed">
         <v-alert type="error" variant="tonal">{{ t('app.loadFailure') }}</v-alert>
