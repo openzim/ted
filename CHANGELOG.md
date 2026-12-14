@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `--quality` to choose the quality videos are re-encoded with: `low`, `medium` (webm only) or `high` (#160)
 - `--stats-filename` to report progress in a JSON file, as expected by the Zimfarm (#186)
 - Talks can be found through the search of readers: title, speaker and description are indexed
+- Readers without JavaScript, or in which the interface fails to start, get plain pages instead of nothing: a list of all talks, a page per talk whose video is played by the browser itself and can be downloaded with its subtitles, a page per speaker. These pages are what the search of readers finds; they forward to the interface where it runs
+- The player keeps the controls of the browser on a video whose Video.js skin did not come up
 - Talks can be searched by title or speaker, sorted (newest, oldest, most viewed) and filtered by duration; these choices are kept in the address of the page (#56)
 - Settings, opened from the top bar: the language talks are listed and presented in (the reader's by default, #195), subtitles (automatic, off or a language), and the language of the interface. They hold for all talks and are remembered
 - A page lists all topics of the ZIM, and each topic has a page listing its talks; each leads back to the page above it, all talks and all topics (#233)
@@ -25,7 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **BREAKING** ZIMs embed a Vue.js application reading JSON files, instead of one HTML page per talk: paths of talk pages change (`index.html#/talks/<slug>`), paths of subtitles change (`videos/<id>/subs/<language>.vtt`)
+- **BREAKING** ZIMs embed a Vue.js application reading JSON files, instead of one HTML page per talk: paths of talk pages change (`index.html#/talks/<slug>`, and `plain/talks/<slug>.html` for their plain version), paths of subtitles change (`videos/<id>/subs/<language>.vtt`)
 - The new interface turns dark when the system of the reader asks for it, as the former pages did
 - Repository is split in a Python scraper (`scraper/`) and a Vue.js user interface (`ui/`), like other openZIM scrapers
 - Talks are fetched through TED's GraphQL API instead of its HTML pages: all languages of a talk come in one request instead of one page per language, and arbitrary delays between requests are gone. Listing the talks of a ZIM takes seconds instead of minutes to hours (#71)

@@ -59,3 +59,23 @@ def subtitle(talk_id: str, language: str) -> str:
 
 def speaker_photo(key: str) -> str:
     return f"speakers/{key}.webp"
+
+
+# Plain HTML pages, for readers in which the user interface cannot run. All of
+# them are two folders deep, see plain/__init__.py
+PLAIN_CSS = "plain/assets/plain.css"
+PLAIN_JS = "plain/assets/plain.js"
+
+
+def plain_list(page: int) -> str:
+    """A page of the list of all talks, most recent first"""
+
+    return f"plain/all/{page}.html"
+
+
+def plain_talk(slug: str) -> str:
+    return f"plain/talks/{slug}.html"
+
+
+def plain_speaker(key: str) -> str:
+    return f"plain/speakers/{key}.html"

@@ -47,3 +47,10 @@ export function thumbnailPath(talkId: string): string {
 export function zimUrl(path: string): string {
   return `./${path}`
 }
+
+/**
+ * The list of all talks as a plain page, for readers in which the interface
+ * does not work; "#plain" keeps plain pages from forwarding to the interface.
+ * index.html holds the same link, for when the interface does not even start.
+ */
+export const PLAIN_HOME = './plain/all/0.html#plain'

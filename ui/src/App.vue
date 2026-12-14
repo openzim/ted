@@ -5,6 +5,7 @@ import { RouterView, useRoute } from 'vue-router'
 import AppHeader from '@/components/AppHeader.vue'
 import SettingsDialog from '@/components/SettingsDialog.vue'
 import { useMainStore } from '@/stores/main'
+import { PLAIN_HOME } from '@/utils/paths'
 import { topicLabel } from '@/utils/topics'
 
 const { t } = useI18n()
@@ -45,9 +46,21 @@ onMounted(async () => {
     <SettingsDialog />
     <v-main>
       <v-container v-if="failed">
-        <v-alert type="error" variant="tonal">{{ t('app.loadFailure') }}</v-alert>
+        <v-alert type="error" variant="tonal">
+          {{ t('app.loadFailure') }}
+          <a :href="PLAIN_HOME" class="app__plain">{{ t('app.plainVersion') }}</a>
+        </v-alert>
       </v-container>
       <RouterView v-else />
     </v-main>
   </v-app>
 </template>
+
+<style scoped>
+.app__plain {
+  display: block;
+  margin-top: 8px;
+  color: inherit;
+  font-weight: 600;
+}
+</style>

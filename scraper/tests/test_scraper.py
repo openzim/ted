@@ -741,7 +741,10 @@ def test_run_makes_a_zim(make_scraper, tmp_path):
     assert zim.main_entry.get_item().path == "index.html"
     assert zim.get_item("talks/first.json").mimetype == "application/json"
     assert zim.get_item("videos/1/video.webm").mimetype == "video/webm"
-    assert zim.get_item("index/first").mimetype == "text/html"
+    assert zim.get_item("plain/talks/first.html").mimetype == "text/html"
+    assert zim.get_item("plain/all/0.html").mimetype == "text/html"
+    assert zim.get_item("plain/assets/plain.css").mimetype == "text/css"
+    assert zim.get_item("plain/assets/plain.js").mimetype == "text/javascript"
     # temporary files are gone
     assert not scraper.build_dir.exists()
 
@@ -1001,10 +1004,12 @@ class RecordingOutput(FolderOutput):
 
     def __init__(self, folder):
         super().__init__(folder)
-        self.search_entries: dict[str, tuple[str, str, str]] = {}
+        self.searched: dict[str, tuple[str, str]] = {}
 
-    def add_search_entry(self, name, title, content, route):
-        self.search_entries[name] = (title, content, route)
+    def add_page(self, path, *, title, html, search_content=None):
+        super().add_page(path, title=title, html=html, search_content=search_content)
+        if search_content is not None:
+            self.searched[path] = (title, search_content)
 
 
 def speaker_payload(slug: str, firstname: str, lastname: str = "", **kwargs):
@@ -1081,16 +1086,22 @@ def test_speakers_get_a_page_a_list_and_a_search_entry(make_scraper, tmp_path):
         "",
     ]
 
-    # readers find speakers by name, apart from talks
-    assert output.search_entries["speaker-jane-doe"] == (
+    # readers find speakers by name, apart from talks: their plain pages, which
+    # forward to the interface where it runs
+    assert output.searched["plain/speakers/jane-doe.html"] == (
         "Jane Doe",
         "Scientist\nStudies.",
-        "speakers/jane-doe",
     )
-    assert output.search_entries["speaker-john_roe_tedx"][2] == "speakers/john_roe_tedx"
-    assert sorted(output.search_entries) == [
-        "duo",
-        "solo",
-        "speaker-jane-doe",
-        "speaker-john_roe_tedx",
+    assert sorted(output.searched) == [
+        "plain/speakers/jane-doe.html",
+        "plain/speakers/john_roe_tedx.html",
+        "plain/talks/duo.html",
+        "plain/talks/solo.html",
     ]
+    html = (folder / "plain/speakers/jane-doe.html").read_text()
+    assert 'data-route="speakers/jane-doe"' in html
+    assert html.index("../../plain/talks/duo.html") < html.index(
+        "../../plain/talks/solo.html"
+    )
+    # the list of all talks is a page nobody searches for
+    assert (folder / "plain/all/0.html").is_file()

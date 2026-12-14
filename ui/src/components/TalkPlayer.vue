@@ -101,6 +101,17 @@ const CONTROLS_HEIGHT = 56
  */
 const LINE_HEIGHT = 0.0575
 
+/**
+ * Whether the skin of the player made its controls. Until it has, the video
+ * keeps the controls of the browser: a skin which fails, for a reason nobody
+ * thought of, leaves a video which can be played.
+ */
+const skinIsUp = ref(false)
+
+function skinContainerOf(element: Element | null): Element | null {
+  return element?.closest('video-skin')?.shadowRoot?.querySelector('media-container') ?? null
+}
+
 /** The part of the skin which tells whether its controls show */
 let skinContainer: Element | null = null
 const skinObserver =
@@ -109,8 +120,7 @@ const skinObserver =
 /** Whether the controls of the player show; they are taken to when the skin does not tell */
 function controlsShow(): boolean {
   if (!skinContainer?.isConnected) {
-    const skin = mediaEl.value?.closest('video-skin')
-    skinContainer = skin?.shadowRoot?.querySelector('media-container') ?? null
+    skinContainer = skinContainerOf(mediaEl.value)
     if (skinContainer) {
       skinObserver?.disconnect()
       skinObserver?.observe(skinContainer, {
@@ -179,6 +189,7 @@ watch(
   mediaEl,
   (element, _previous, onCleanup) => {
     if (!element) return
+    skinIsUp.value = skinContainerOf(element) !== null
     selected.value = initialSubtitle()
     show(selected.value)
     const tracks = element.textTracks
@@ -221,6 +232,7 @@ defineExpose({
           :poster="poster"
           :autoplay="autoplay"
           :aria-label="title"
+          :controls="!skinIsUp"
           playsinline
           preload="metadata"
         >

@@ -41,8 +41,14 @@ class Output(ABC):
         """Adds a file, from disk (fpath) or from memory (content)"""
 
     @abstractmethod
-    def add_search_entry(self, name: str, title: str, content: str, route: str) -> None:
-        """Makes a page of the user interface findable through the reader's search"""
+    def add_page(
+        self, path: str, *, title: str, html: str, search_content: str | None = None
+    ) -> None:
+        """Adds a plain HTML page
+
+        With `search_content`, the page is what the search of the reader finds
+        for its title and for this content.
+        """
 
     @abstractmethod
     def finish(self, *, success: bool) -> None:
@@ -123,26 +129,27 @@ class ZimOutput(Output):
                 mimetype=mimetype,
                 is_front=is_front,
                 delete_fpath=delete_fpath,
-                # the search index is fed through add_search_entry only
+                # the search index is fed through add_page only
                 auto_index=False,
             )
 
-    def add_search_entry(self, name: str, title: str, content: str, route: str) -> None:
-        # Readers open what their search finds as a page of its own: this tiny
-        # page sends them to the right place of the user interface
-        html = (
-            f"<html><head><title>{_escape(title)}</title>"
-            '<meta http-equiv="refresh" '
-            f"content=\"0;URL='../{MAIN_PATH}#/{_escape(route)}'\" />"
-            f"</head><body>{_escape(content)}</body></html>"
-        )
+    def add_page(
+        self, path: str, *, title: str, html: str, search_content: str | None = None
+    ) -> None:
         with self._lock:
             self.creator.add_item_for(
-                path=f"index/{name}",
+                path=path,
                 title=title,
                 content=html,
                 mimetype="text/html",
-                index_data=IndexData(title=title, content=content),
+                # pages which are not searched for are not suggested either
+                is_front=search_content is not None,
+                index_data=(
+                    IndexData(title=title, content=search_content)
+                    if search_content is not None
+                    else None
+                ),
+                auto_index=False,
             )
 
     def finish(self, *, success: bool) -> None:
@@ -190,19 +197,18 @@ class FolderOutput(Output):
         else:
             raise ValueError(f"Nothing to write at {path}")
 
-    def add_search_entry(self, name: str, title: str, content: str, route: str) -> None:
-        """A folder has no search index"""
+    def add_page(
+        self,
+        path: str,
+        *,
+        title: str,  # noqa: ARG002
+        html: str,
+        search_content: str | None = None,  # noqa: ARG002
+    ) -> None:
+        """A folder has no search index: the page is a file like others"""
+
+        self.add_file(path, content=html)
 
     def finish(self, *, success: bool) -> None:
         if success:
             logger.info(f"Files are in {self.folder}")
-
-
-def _escape(text: str) -> str:
-    return (
-        text.replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-        .replace('"', "&quot;")
-        .replace("'", "&#x27;")
-    )

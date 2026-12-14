@@ -268,20 +268,4 @@ test.describe('speaker page', () => {
     misbehaviour.failures.length = 0
     misbehaviour.errors.length = 0
   })
-
-  test('is what the search of readers finds for the name of a speaker', async ({ page }) => {
-    await openStableTalk(page)
-    const href = await page.locator('.talk__speaker-name a').first().getAttribute('href')
-    const slug = href?.split('/speakers/')[1] ?? ''
-    await page.goto(`index/speaker-${slug}`)
-    await expect(page.locator('h1')).toHaveText(STABLE_TALK.speaker)
-    await expect(page).toHaveURL(new RegExp(`index\\.html#/speakers/${slug}$`))
-  })
-})
-
-test('what the search of readers finds leads to the talk', async ({ page }) => {
-  // readers open the entries of their own search index as pages
-  await page.goto(`index/${STABLE_TALK.slug}`)
-  await expect(page.locator('h1.talk__title')).toHaveText(STABLE_TALK.title)
-  await expect(page).toHaveURL(new RegExp(`index\\.html#/talks/${STABLE_TALK.slug}$`))
 })

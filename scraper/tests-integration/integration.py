@@ -9,6 +9,7 @@ import os
 import re
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote
 
 import pytest
 from zimscraperlib.zim import Archive
@@ -33,6 +34,21 @@ MIN_SUBTITLES_OF_STABLE_TALK = 20
 @pytest.fixture(scope="module")
 def zim() -> Archive:
     return Archive(ZIM_FILE_PATH)
+
+
+def read_plain_page(zim: Archive, path: str) -> str:
+    """A plain HTML page, checked for links to what is not in the ZIM"""
+
+    item = zim.get_item(path)
+    assert item.mimetype.startswith("text/html"), path
+    html = bytes(item.content).decode()
+    references = re.findall(r"""(?:src|href)=["']\.\./\.\./([^"'#]+)""", html)
+    assert references, path
+    for reference in references:
+        assert zim.has_entry_by_path(unquote(reference)), f"{reference} in {path}"
+    # no script but the one which forwards to the interface where scripts run
+    assert html.count("<script") == 1, path
+    return html
 
 
 def read_json(zim: Archive, path: str) -> Any:
@@ -103,6 +119,9 @@ def test_main_page_is_the_user_interface(zim: Archive):
     html = bytes(item.content).decode()
     assert "<title>TED tests</title>" in html
     assert '<div id="app">' in html
+    # readers without scripts are sent to plain pages
+    assert '<noscript><meta http-equiv="refresh"' in html
+    assert zim.has_entry_by_path("plain/all/0.html")
 
 
 def test_user_interface_assets(zim: Archive):
@@ -243,10 +262,12 @@ def test_every_talk_is_complete(
             )
             assert len(their_talks) == page.talks_count
             assert preview in their_talks
-            # which readers find through their search
-            search_entry = zim.get_item(f"index/speaker-{speaker.slug}")
-            assert search_entry.title == speaker.name
-            assert f"#/speakers/{speaker.slug}" in bytes(search_entry.content).decode()
+            # which readers find through their search, as a plain page
+            plain_page = zim.get_item(f"plain/speakers/{speaker.slug}.html")
+            assert plain_page.title == speaker.name
+            html = read_plain_page(zim, plain_page.path)
+            assert f'data-route="speakers/{speaker.slug}"' in html
+            assert f"../../plain/talks/{talk.slug}.html" in html
 
         for subtitle in talk.subtitles:
             content = bytes(zim.get_item(subtitle.path).content)
@@ -258,10 +279,25 @@ def test_every_talk_is_complete(
         assert all(other in talks for other in talk.suggested)
         assert len({other.id for other in talk.suggested}) == len(talk.suggested)
 
-        # readers find the talk through their search
-        search_entry = zim.get_item(f"index/{talk.slug}")
-        assert search_entry.mimetype == "text/html"
-        assert f"#/talks/{talk.slug}" in bytes(search_entry.content).decode()
+        # readers find the talk through their search, as a plain page whose
+        # video is played by the browser alone
+        plain_page = zim.get_item(f"plain/talks/{talk.slug}.html")
+        assert plain_page.title == preview.title
+        html = read_plain_page(zim, plain_page.path)
+        assert f'data-route="talks/{talk.slug}"' in html
+        assert "<video controls" in html
+        assert f'<source src="../../{talk.video_path}" type="video/webm">' in html
+        assert html.count("<track ") == len(talk.subtitles)
+
+
+def test_plain_list_has_all_talks(zim: Archive, talks: list[schemas.TalkPreview]):
+    """Without scripts, talks are reached from a plain list"""
+
+    html = read_plain_page(zim, "plain/all/0.html")
+    for talk in talks:
+        assert f'href="../../plain/talks/{talk.slug}.html"' in html
+    # the reference selection fits in one page
+    assert not zim.has_entry_by_path("plain/all/1.html")
 
 
 def test_stable_talk(zim: Archive):

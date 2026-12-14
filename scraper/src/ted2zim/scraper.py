@@ -24,7 +24,7 @@ from zimscraperlib.zim.metadata import (
 )
 
 from ted2zim import languages as tedlang
-from ted2zim import listings, paths, schemas
+from ted2zim import listings, paths, plain, schemas
 from ted2zim.constants import ALL, MATCHING, NONE, ROOT_DIR, SCRAPER, get_logger
 from ted2zim.media.cache import OptimizationCache
 from ted2zim.media.images import ImageFetcher
@@ -509,6 +509,9 @@ class Ted2Zim:
             else:
                 output.add_file(path, fpath=fpath)
             nb_files += 1
+        # what plain pages need, see plain/__init__.py
+        for path, (fname, mimetype) in plain.ASSETS.items():
+            output.add_file(path, fpath=plain.ASSETS_DIR / fname, mimetype=mimetype)
         logger.debug(f"Added {nb_files} user interface files")
 
     # -------------------------------------------------------------------- talks
@@ -731,8 +734,26 @@ class Ted2Zim:
             for rank, item in enumerate(ordered)
         ]
 
+        zim_title = self.title or ""
+        with_thumbnail = {item.talk.id for item in ordered if item.has_thumbnail}
+
         # lists of talks, in pages
         self._add_list(paths.ALL_NEWEST, previews, output)
+        list_pages = listings.paginate(previews)
+        for page, page_talks in enumerate(list_pages):
+            output.add_page(
+                paths.plain_list(page),
+                title=zim_title,
+                html=plain.render_list(
+                    zim_title=zim_title,
+                    description=self.description or "",
+                    talks=page_talks,
+                    with_thumbnail=with_thumbnail,
+                    page=page,
+                    nb_pages=len(list_pages),
+                    nb_talks=len(previews),
+                ),
+            )
         self._add_list(paths.ALL_POPULAR, listings.by_popularity(previews), output)
         topics: dict[str, schemas.TopicInfo] = {}
         talks_of_topics: dict[str, list[schemas.TalkPreview]] = {}
@@ -776,19 +797,24 @@ class Ted2Zim:
                 content=speaker.to_json(),
                 mimetype="application/json",
             )
-            output.add_search_entry(
-                # talks are named after their slug, which could be the one of a speaker
-                name=f"speaker-{key}",
+            # what the search of readers finds for the speaker
+            output.add_page(
+                paths.plain_speaker(key),
                 title=speaker.name,
-                content="\n".join(
+                html=plain.render_speaker(
+                    zim_title=zim_title,
+                    speaker=speaker,
+                    talks=talks_of_speakers[key],
+                    with_thumbnail=with_thumbnail,
+                ),
+                search_content="\n".join(
                     part for part in (speaker.description, speaker.bio) if part
                 ),
-                route=f"speakers/{key}",
             )
 
         # titles in each language, by page of the list of all talks
         language_details: dict[str, schemas.LanguageInfo] = {}
-        nb_pages = len(listings.paginate(previews))
+        nb_pages = len(list_pages)
         titles: dict[str, list[dict[str, str]]] = {}
         for item, preview in zip(ordered, previews, strict=True):
             talk = item.talk
@@ -819,15 +845,23 @@ class Ted2Zim:
             suggested = suggester.suggest(
                 preview, [related.slug for related in talk.video.related_videos]
             )
+            detail = self._talk_detail(item, suggested)
             output.add_file(
                 paths.talk(talk.slug),
-                content=self._talk_detail(item, suggested).to_json(),
+                content=detail.to_json(),
                 mimetype="application/json",
             )
-            output.add_search_entry(
-                name=talk.slug,
+            # what the search of readers finds for the talk
+            output.add_page(
+                paths.plain_talk(talk.slug),
                 title=talk.title,
-                content="\n".join(
+                html=plain.render_talk(
+                    zim_title=zim_title,
+                    talk=detail,
+                    video_type=f"video/{self.video_format}",
+                    with_thumbnail=with_thumbnail,
+                ),
+                search_content="\n".join(
                     part
                     for part in (
                         talk.speaker,
@@ -835,7 +869,6 @@ class Ted2Zim:
                     )
                     if part
                 ),
-                route=f"talks/{talk.slug}",
             )
 
         output.add_file(

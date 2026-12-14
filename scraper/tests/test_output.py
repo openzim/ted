@@ -39,7 +39,9 @@ def test_folder_output(tmp_path):
     output.add_file("videos/1/thumbnail.webp", content=b"webp")
     output.add_file("videos/1/video.webm", fpath=source)
     output.add_file("videos/2/video.webm", fpath=moved, delete_fpath=True)
-    output.add_search_entry("a_talk", "A talk", "About", "talks/a_talk")
+    output.add_page(
+        "plain/talks/a_talk.html", title="A talk", html="<p>A</p>", search_content="A"
+    )
     output.finish(success=True)
 
     folder = tmp_path / "zim"
@@ -49,6 +51,7 @@ def test_folder_output(tmp_path):
     assert source.exists()
     assert (folder / "videos/2/video.webm").read_bytes() == b"moved"
     assert not moved.exists()
+    assert (folder / "plain/talks/a_talk.html").read_text() == "<p>A</p>"
 
 
 def test_folder_output_needs_something_to_write(tmp_path):
@@ -71,9 +74,13 @@ def test_zim_output(tmp_path):
     output.add_file(
         "videos/1/video.webm", fpath=video, mimetype="video/webm", delete_fpath=True
     )
-    output.add_search_entry(
-        "a_talk", 'A "talk" <about> things', "Jane Doe & friends", "talks/a_talk"
+    output.add_page(
+        "plain/talks/a_talk.html",
+        title="A talk about things",
+        html="<html><body>The page of the talk</body></html>",
+        search_content="Jane Doe and her zebras",
     )
+    output.add_page("plain/all/0.html", title="Tests", html="<html>All</html>")
     output.finish(success=True)
 
     zim = Archive(fpath)
@@ -86,13 +93,33 @@ def test_zim_output(tmp_path):
     assert zim.get_item("videos/1/video.webm").mimetype == "video/webm"
     assert not video.exists()
 
-    entry = zim.get_item("index/a_talk")
+    entry = zim.get_item("plain/talks/a_talk.html")
     assert entry.mimetype == "text/html"
-    html = bytes(entry.content).decode()
-    assert "URL='../index.html#/talks/a_talk'" in html
-    # what comes from TED is escaped
-    assert "A &quot;talk&quot; &lt;about&gt; things" in html
-    assert "Jane Doe &amp; friends" in html
+    assert entry.title == "A talk about things"
+    assert (
+        bytes(entry.content).decode()
+        == "<html><body>The page of the talk</body></html>"
+    )
+    assert zim.get_item("plain/all/0.html").mimetype == "text/html"
+
+    # readers find the page by its title and by what was said to be searched for,
+    # and are suggested it; a page which is not searched for is not suggested
+    from libzim.search import Query, Searcher  # noqa: PLC0415
+    from libzim.suggestion import SuggestionSearcher  # noqa: PLC0415
+
+    def found(text: str) -> list[str]:
+        search = Searcher(zim).search(Query().set_query(text))
+        return list(search.getResults(0, 10))
+
+    def suggested(text: str) -> list[str]:
+        suggestion = SuggestionSearcher(zim).suggest(text)
+        return list(suggestion.getResults(0, 10))
+
+    assert found("zebras") == ["plain/talks/a_talk.html"]
+    assert found("things") == ["plain/talks/a_talk.html"]
+    assert found("page") == []
+    assert suggested("A talk") == ["plain/talks/a_talk.html"]
+    assert suggested("Tests") == []
 
 
 def test_zim_output_stores_identical_files_once(tmp_path):

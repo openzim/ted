@@ -434,3 +434,44 @@ the person rather than only their talks.
 - No index of all speakers: thousands of names for the whole of TED, which
   nobody reads through; the search of the reader is the way in. This can be
   added if readers ask.
+
+## D31 — Plain pages for readers in which the interface does not run
+
+The interface is an application: without JavaScript it showed one sentence,
+and nothing could be watched. The scraper now also writes plain HTML pages
+(`plain/`): the list of all talks in pages of 120, a page per talk, a page
+per speaker. No script is needed for any of it.
+
+- **The video is the browser's.** `<video controls>` with its subtitle
+  tracks, and no player of ours: nothing which could fail. A link downloads
+  the video, others the subtitles, for who would rather use another player.
+- **They are what the search of readers finds**, in place of the pages which
+  only redirected to the interface (`index/…`): a reader without scripts who
+  searches lands on something which works. Where scripts run, a small script
+  forwards to the same talk or speaker in the interface, before anything is
+  drawn and without leaving a trace in history.
+- **Without scripts, `index.html` sends to the plain list** (a refresh in
+  `<noscript>`, and a link for readers which ignore it).
+- **Scripts run but the interface does not start**: `index.html` holds a
+  message with a link to the plain page of what was asked for. The interface
+  replaces it when it starts; it shows at once when a script fails or the
+  content cannot be read, after six seconds otherwise, by a CSS animation:
+  a failure nobody thought of needs no code of ours to be noticed. That
+  link says so to plain pages (`#plain`, remembered for the tab), which then
+  stay instead of forwarding, and offer the way back to the interface.
+- **The same idea in the player**: the video keeps the controls of the
+  browser until the Video.js skin is seen to have made its own. Failures are
+  not detected; the fallback is what is there until success is proven.
+- **English only, talks in their default language.** Without scripts,
+  nothing can follow the language of the reader; texts are a dozen words.
+- **No plain pages for topics.** The list, talks and speakers are enough to
+  reach and watch everything; topics would multiply pages for a fallback.
+  Topics of a talk are named on its plain page.
+- Rejected: Video.js on plain pages with a fallback on failure (the
+  maintainer asked for robust first); server-side rendering of the Vue
+  application (a second way to build the same pages, for a fallback).
+
+Cost, measured on the reference selection: 2 to 10 kB per talk before
+compression, 1 to 2 kB after, depending on its number of subtitles; so in the
+order of 15 MB for the whole of TED, next to tens of gigabytes of video.
+
