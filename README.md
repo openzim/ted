@@ -1,126 +1,115 @@
 # ted2zim
 
-##### Get the best :bulb: TED videos offline :arrow_down:
-An offliner to create ZIM :package: files from TED talks
-
 [![CodeFactor](https://www.codefactor.io/repository/github/openzim/ted/badge)](https://www.codefactor.io/repository/github/openzim/ted)
+[![Docker](https://ghcr-badge.egpl.dev/openzim/ted/latest_tag?label=docker)](https://ghcr.io/openzim/ted)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![codecov](https://codecov.io/gh/openzim/ted/branch/main/graph/badge.svg)](https://codecov.io/gh/openzim/ted)
 [![PyPI version shields.io](https://img.shields.io/pypi/v/ted2zim.svg)](https://pypi.org/project/ted2zim/)
 [![PyPI - Python Version](https://img.shields.io/pypi/pyversions/ted2zim.svg)](https://pypi.org/project/ted2zim)
-[![Docker](https://ghcr-badge.egpl.dev/openzim/ted/latest_tag?label=docker)](https://ghcr.io/openzim/ted)
 
-TED (Technology, Entertainment, Design) is a global set of conferences under the slogan "ideas worth spreading". They address a wide range of topics within the research and practice of science and culture, often through storytelling. The speakers are given a maximum of 18 minutes to present their ideas in the most innovative and engaging ways they can. One can eaisly find all the TED videos [here](https://ted.com/talks).
+`ted2zim` creates [ZIM files](https://openzim.org) from [TED talks](https://www.ted.com/talks), to watch them offline: a single talk, all talks of a topic, or a playlist.
 
-This project is aimed at creating a sustainable solution to make TED accessible offline by creating ZIM files providing these videos in a similar manner like online.
+It downloads the videos, their thumbnails, subtitles and transcripts, and the photos of the speakers. The ZIM embeds a user interface to browse talks by topic or speaker, search them, and watch them with subtitles in the language of the reader.
+
+| All talks | A talk | On a phone |
+|---|---|---|
+| ![List of talks, with topics, search and filters](https://raw.githubusercontent.com/openzim/ted/main/docs/screenshots/home.png) | ![A talk, with its player, speaker and transcript](https://raw.githubusercontent.com/openzim/ted/main/docs/screenshots/talk.png) | ![A talk on a phone, in the dark](https://raw.githubusercontent.com/openzim/ted/main/docs/screenshots/phone.png) |
 
 `ted2zim` adheres to openZIM's [Contribution Guidelines](https://github.com/openzim/overview/wiki/Contributing).
 
-`ted2zim` has implemented openZIM's [Python bootstrap, conventions and policies](https://github.com/openzim/_python-bootstrap/docs/Policy.md) **v2.0.0**.
+`ted2zim` has implemented openZIM's [Python bootstrap, conventions and policies](https://github.com/openzim/_python-bootstrap/blob/main/docs/Policy.md) **v2.0.0**.
 
-## Getting started :rocket:
+## Getting started
 
-#### Install the dependencies
-Make sure that you have `python3` (3.14) and `ffmpeg` installed on your system before running the scraper. [deno](https://deno.com) is only needed for the few talks which have to be downloaded from YouTube.
+The recommended way to run `ted2zim` is its Docker image. You need [Docker](https://docs.docker.com/engine/install/), on an amd64 or arm64 machine.
 
-#### Setup the package
-One can easily install the PyPI version but let's setup the source version.
-
-First, clone this repository. It holds two projects: the scraper, in Python, lives in `scraper/` and the user interface embedded in the ZIMs, in Vue.js, lives in `ui/`. See [CONTRIBUTING.md](CONTRIBUTING.md) for details.
-
-Build the user interface (Node.js 26 is required); the result lands in `scraper/src/ted2zim/zimui`, from where the scraper picks it up.
-
-```bash
-cd ui
-npm ci
-npm run build
-cd ..
+```sh
+docker pull ghcr.io/openzim/ted
 ```
 
-If you do not already have it on your system, install hatch to build the software and manage virtual environments (you might be interested by our detailed [Developer Setup](https://github.com/openzim/_python-bootstrap/wiki/Developer-Setup) as well).
+The examples below write the ZIM in an `output` folder of the current directory. Open it with any [Kiwix reader](https://get.kiwix.org).
 
-```bash
+A given talk, or several, from their address on ted.com (comma-separated):
+
+```sh
+docker run --rm -v "$PWD/output:/output" ghcr.io/openzim/ted \
+  ted2zim --links "https://www.ted.com/talks/kwame_anthony_appiah_is_religion_good_or_bad_this_is_a_trick_question" \
+  --name "ted_talk_example"
+```
+
+A given topic, named as on [ted.com/talks](https://www.ted.com/talks) (several topics are comma-separated, `all` takes them all):
+
+```sh
+docker run --rm -v "$PWD/output:/output" ghcr.io/openzim/ted \
+  ted2zim --topics "coral reefs" --name "ted_coral-reefs"
+```
+
+A given playlist, from the number in its address ([ted.com/playlists/570/…](https://www.ted.com/playlists/570/when_you_need_to_feel_awe_about_the_world_again)):
+
+```sh
+docker run --rm -v "$PWD/output:/output" ghcr.io/openzim/ted \
+  ted2zim --playlist 570 --name "ted_playlist_awe" --title "TED talks to feel awe"
+```
+
+`--name` is required: it identifies the ZIM and names its file, to which the date is added (`ted_coral-reefs_2026-12.zim`).
+
+> [!NOTE]
+> Videos are always re-encoded, which is what takes time. On a desktop computer, the 14-minute talk above takes about 25 minutes with the default settings, which favour small and sharp videos. The twelve talks of the topic above take 4 minutes with `--format mp4 --quality low --threads 6`, at the cost of sharpness.
+
+## Main options
+
+| Option | What it does |
+|---|---|
+| `--languages fra,deu` | Only keeps talks spoken in these languages |
+| `--subtitles all` | Which subtitles to include: `all`, `matching` (those of `--languages`, the default), `none` or a list of languages |
+| `--format mp4` | Video format: `webm` (default, smaller) or `mp4` |
+| `--quality low` | Quality videos are re-encoded with: `low`, `medium` (webm only) or `high` (default) |
+| `--threads 4` | Number of talks processed at the same time (default: 1) |
+| `--title`, `--description` | Title (30 characters at most) and description of the ZIM, otherwise based on what was selected |
+
+`ted2zim --help` lists all options, and the [manual](docs/manual.md) tells more about:
+
+- [languages and subtitles](docs/manual.md#languages-and-subtitles)
+- [videos: format, quality, and encoding them only once](docs/manual.md#videos)
+- [what readers get](docs/manual.md#what-readers-get)
+- [how the scraper works, and how it reports progress and failures](docs/manual.md#how-it-works)
+- [`ted2zim-multi`, to create one ZIM per topic or per playlist in a single command](docs/manual.md#ted2zim-multi)
+
+<details>
+
+<summary>Run from source code</summary>
+
+> [!WARNING]
+> Running from source requires manual setup. Using the Docker image is strongly recommended.
+
+You need Python 3.14, Node.js 26 and [`ffmpeg`](https://ffmpeg.org/). [`deno`](https://deno.com) is only needed for the few talks which have to be downloaded from YouTube.
+
+This repository holds two projects: the scraper, in Python, lives in `scraper/` and the user interface embedded in the ZIMs, in Vue.js, lives in `ui/`.
+
+Build the user interface first; the result lands in `scraper/src/ted2zim/zimui`, from where the scraper picks it up:
+
+```sh
+cd ui && npm ci && npm run build && cd ..
+```
+
+Install [hatch](https://hatch.pypa.io/), then start a hatch shell from the `scraper` folder: it installs the scraper and its dependencies in an isolated virtual environment.
+
+```sh
 pip3 install hatch
-```
-
-Start a hatch shell from the `scraper` folder: this will install software including dependencies in an isolated virtual environment.
-
-```bash
-cd scraper
-hatch shell
-```
-
-That's it. You can now run `ted2zim` from your terminal
-
-```bash
-ted2zim --topics [TOPICS] --name [NAME]
-```
-
-For the full list of arguments, see [this](scraper/src/ted2zim/entrypoint.py) file or run the following
-```bash
+cd scraper && hatch shell
 ted2zim --help
 ```
 
-**Example usage**
-Sample of creating a ZIM for `augmented reality` topic, with a custom name, mp4 format and so on.
+Without `--output`, ZIMs are written in `/output`.
 
-```bash
-ted2zim --topics="augmented reality" --debug --name="augumented_reality" --format=mp4 --title="Augmented Reality" --description="TED videos in AR category" --creator="TED" --publisher="openzim" --output="output" --keep --low-quality
-```
+You might be interested in our detailed [Developer Setup](https://github.com/openzim/_python-bootstrap/blob/main/docs/Developer-Setup.md) as well.
 
-Sample of creating a ZIM for specific URLs, with a custom name, mp4 format and so on.
+</details>
 
-```bash
-ted2zim --links https://www.ted.com/talks/gautam_shah_can_the_metaverse_bring_us_closer_to_wildlife,https://www.ted.com/talks/micaela_mantegna_how_to_stop_the_metaverse_from_becoming_the_internet_s_bad_sequel --debug --name="sample_links" --format=mp4 --title="Sample Links" --description="TED talks from two different URLs" --creator="TED" --publisher="openzim" --output="output" --keep --low-quality
-```
+## Development
 
-This project can also be run with docker. Use the provided [Dockerfile](Dockerfile) or [pre-build images](https://github.com/orgs/openzim/packages/container/package/ted) to run it with Docker. See steps [here](https://docs.docker.com/get-started/part2/).
+Before contributing, be sure to check out the [CONTRIBUTING.md](CONTRIBUTING.md) guidelines.
 
-## Features :robot:
-You can create ZIMs for multiple topics (should be same as given [here](https://ted.com/talks)), for a playlist or for a list of talks, choose between different video formats (webm/mp4) and qualities (`--quality low|medium|high`), choose languages and which subtitles to include, and use an S3 based optimization cache so that videos are only encoded once.
+## License
 
-#### Languages
-
-A talk is spoken in one language, and TED volunteers translate its title, description and subtitles in many others.
-
-- without `--languages`, all talks are kept, with all their translations;
-- `--languages fra,deu` keeps talks spoken in French or German. Add `--subtitles-enough` to also keep talks spoken in another language but translated in French or German;
-- `--subtitles` tells which subtitles to include: `all`, `matching` (those of `--languages`, the default), `none`, or a list of languages.
-
-#### How it works
-
-Talks are listed and described through the GraphQL API of ted.com, the one its own website uses. Videos are downloaded from TED's HLS streams, then always re-encoded so that all talks of a ZIM look and weigh alike. The ZIM embeds a Vue.js application, which reads JSON files describing the talks.
-
-`--stats-filename` makes the scraper report its progress in a JSON file.
-
-The scraper exits with code 3 when TED persistently refuses its requests: the run is then worth trying again later.
-
-#### Want more flexibility? There's a multitool
-`ted2zim-multi` is an extra command available that allows you to do much more with the scraper. It falls back to `ted2zim` if normal commands are passed. It supports creation of multiple ZIMs with single command for both playlists and topics and even getting metadata from a specified JSON file. It supports the following extra arguments -
-
-- `--indiv-zims` - Allows you to create one zim/topic or one zim/playlist
-- `--{name|description|zim-file|title}-format` - Allows you to add custom format for the equivalent `ted2zim` arguments. You can add `{identity}` as a placeholder in these values to get the playlist ID / topic name in it's place (spaces replaced by `-`). You can now also add `{slug}` to get the topic/playlist slug.
-- `--metadata-from` - Path to a JSON file containing the metadata.
-
-Should be of the following format:
-
-```bash
-{
-    "<playlist-id/topic-name-with-underscores>": {
-        "name": "sample_name_{identity}",
-        "description": "Sample description",
-        "title": "Custom title",
-        "zim-file": "sample.zim",
-        "tags": "tag",
-        "creator": "Yourself",
-        "build-dir": "/custom_build_dir"
-    }
-}
-```
-
-See `ted2zim-multi --help` for details.
-
-## License :book:
-
-[GPLv3](https://www.gnu.org/licenses/gpl-3.0) or later, see
-[LICENSE](LICENSE) for more details.
+[GPLv3](https://www.gnu.org/licenses/gpl-3.0) or later, see [LICENSE](LICENSE) for more details.
