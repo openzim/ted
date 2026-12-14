@@ -1,7 +1,7 @@
 {
   "offliner_id": "ted",
   "stdOutput": true,
-  "stdStats": false,
+  "stdStats": true,
   "flags": {
     "topics": {
       "type": "string",
@@ -48,15 +48,41 @@
       "title": "Video format",
       "description": "Format to download/transcode video to. webm is smaller",
       "choices": [
-        { "title": "WEBM", "value": "webm" },
-        { "title": "MP4", "value": "mp4" }
+        {
+          "title": "WEBM",
+          "value": "webm"
+        },
+        {
+          "title": "MP4",
+          "value": "mp4"
+        }
       ]
     },
     "low_quality": {
       "type": "boolean",
       "required": false,
       "title": "Low Quality",
-      "description": "Re-encode video using stronger compression"
+      "description": "Re-encode video using stronger compression. Same as setting quality to low"
+    },
+    "quality": {
+      "type": "string-enum",
+      "required": false,
+      "title": "Video quality",
+      "description": "Quality videos are re-encoded with, trading size for sharpness. Defaults to high, or to low when Low Quality is set. There is no medium quality for MP4",
+      "choices": [
+        {
+          "title": "Low",
+          "value": "low"
+        },
+        {
+          "title": "Medium",
+          "value": "medium"
+        },
+        {
+          "title": "High",
+          "value": "high"
+        }
+      ]
     },
     "autoplay": {
       "type": "boolean",
@@ -164,7 +190,7 @@
       "type": "string",
       "required": false,
       "title": "Locale",
-      "description": "The locale to use for the translations in ZIM"
+      "description": "Language of the user interface (ISO language code or locale). By default, it follows the language of the reader, falling back on English"
     },
     "language_threshold": {
       "type": "integer",
@@ -178,7 +204,11 @@
   "modelValidators": [
     {
       "name": "check_exclusive_fields",
-      "fields": ["links", "topics", "playlists"]
+      "fields": [
+        "links",
+        "topics",
+        "playlists"
+      ]
     }
   ],
   "zimMetadata": [

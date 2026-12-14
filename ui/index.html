@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="./favicon.png" type="image/png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>TED</title>
+    <style>
+      /* the page before the interface is there: no white flash for who reads in the dark */
+      html {
+        background: #f6f6f6;
+      }
+      @media (prefers-color-scheme: dark) {
+        html {
+          background: #121212;
+          color: #f1f1f1;
+        }
+      }
+      /* what shows when the interface does not start: see below */
+      .fallback {
+        max-width: 40em;
+        margin: 3em auto;
+        padding: 0 1em;
+        font-family: system-ui, sans-serif;
+        line-height: 1.5;
+        visibility: hidden;
+        animation: fallback-shows 0s linear 6s forwards;
+      }
+      .fallback--now {
+        visibility: visible;
+        animation: none;
+      }
+      .fallback a {
+        display: block;
+        padding: 0.5em 0;
+        color: inherit;
+        font-weight: 600;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @keyframes fallback-shows {
+        to {
+          visibility: visible;
+        }
+      }
+    </style>
+    <!-- without scripts, plain pages are all there is: readers are sent to them -->
+    <noscript><meta http-equiv="refresh" content="0;url=./plain/all/0.html" /></noscript>
+  </head>
+
+  <body>
+    <div id="app">
+      <!--
+        Replaced by the interface when it starts. Shown when it does not: at
+        once when that is known, after a few seconds otherwise, without any
+        script being needed for that.
+      -->
+      <p class="fallback" id="fallback">
+        The interface is taking long to start, or cannot run in this reader.<br />
+        <a id="fallback-link" href="./plain/all/0.html#plain">Use the plain version</a>
+        <a id="fallback-all" href="./plain/all/0.html#plain" hidden>All talks, plain version</a>
+      </p>
+    </div>
+    <noscript>
+      <p class="fallback fallback--now">
+        The interface needs JavaScript, which is not running in this reader.<br />
+        <a href="./plain/all/0.html">Use the plain version</a>
+      </p>
+    </noscript>
+    <script>
+      // Written for old browsers on purpose: this runs where the interface cannot
+      ;(function () {
+        var link = document.getElementById('fallback-link')
+        // the plain page of what was asked for, when there is one
+        var asked = location.hash.match(/^#\/(talks|speakers)\/([^/?#]+)/)
+        if (asked) {
+          link.setAttribute('href', './plain/' + asked[1] + '/' + asked[2] + '.html#plain')
+          // what was asked for may not exist: the list of all talks always does
+          document.getElementById('fallback-all').removeAttribute('hidden')
+        }
+        function show(event) {
+          // A file which cannot be fetched is a failure everywhere. An error is
+          // one in browsers taking the modern build only: the others throw two
+          // of them on their way to the legacy build, which then starts fine.
+          var target = event && event.target
+          var missing = target && target !== window && /^(SCRIPT|LINK)$/.test(target.tagName)
+          if (!missing && !window.__vite_is_modern_browser) return
+          var fallback = document.getElementById('fallback')
+          if (fallback) fallback.className = 'fallback fallback--now'
+        }
+        window.addEventListener('error', show, true)
+        window.addEventListener('unhandledrejection', show)
+      })()
+    </script>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

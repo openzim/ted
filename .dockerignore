@@ -1,0 +1,12 @@
+.git
+.hatch
+.claude
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+scraper/src/ted2zim/zimui
+scraper/dist
+output
+tmp
+*.zim

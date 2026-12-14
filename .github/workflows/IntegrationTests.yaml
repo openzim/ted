@@ -1,0 +1,118 @@
+name: Integration tests
+
+# Builds the Docker image, scrapes the reference selection from ted.com for real,
+# then checks the ZIM: zimcheck, its content, and its interface in a browser.
+# Called by Tests on pull requests and pushes to main, and every day by
+# DailyTests: TED changes without notice, and we want to know before users do.
+
+on:
+  workflow_call:
+    inputs:
+      use-optimization-cache:
+        description: >-
+          Reuse videos encoded by previous runs. Fast, but videos are then not
+          downloaded from TED at all: the daily run does without.
+        type: boolean
+        default: true
+    secrets:
+      OPTIMIZATION_CACHE_URL:
+        required: false
+
+# nothing here writes to the repository
+permissions:
+  contents: read
+
+jobs:
+  integration-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    # runs scrape ted.com for real: a new push makes the previous run pointless
+    concurrency:
+      group: integration-tests-${{ github.workflow }}-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Ensure we can build the Docker image
+        run: docker build -t ted2zim .
+
+      - name: Ensure the Docker image contains the packaged ZIM UI
+        run: |
+          docker run --rm ted2zim python -c "from pathlib import Path; import ted2zim; path = Path(ted2zim.__file__).parent / 'zimui'; assert (path / 'index.html').is_file() and (path / 'assets').is_dir(), 'zimui not found'"
+
+      - name: Run scraper
+        env:
+          OPTIMIZATION_CACHE_URL: ${{ secrets.OPTIMIZATION_CACHE_URL }}
+          USE_OPTIMIZATION_CACHE: ${{ inputs.use-optimization-cache }}
+        run: |
+          mkdir -p output
+          CACHE=()
+          # the secret is not given to pull requests from forks
+          if [ "$USE_OPTIMIZATION_CACHE" = "true" ] && [ -n "$OPTIMIZATION_CACHE_URL" ]; then
+            CACHE=(--optimization-cache "$OPTIMIZATION_CACHE_URL")
+          fi
+          docker run --rm -v "$PWD/output:/output" ted2zim ted2zim \
+            --topics "ideas studio,drawing,public service,hinduism" \
+            --name ted_mul_tests \
+            --title "TED tests" \
+            --description "TED talks for integration tests" \
+            --low-quality --format webm --subtitles all --threads 4 \
+            "${CACHE[@]}" \
+            --output /output --zim-file ted_tests.zim || EXIT_CODE=$?
+          sudo chown -R "$(id -u -n):$(id -g -n)" "$PWD/output"
+          exit ${EXIT_CODE:-0}
+
+      - name: Archive ZIM
+        uses: actions/upload-artifact@v7
+        with:
+          name: ted_tests.zim
+          path: output/ted_tests.zim
+          retention-days: 7
+
+      - name: Run zimcheck
+        run: |
+          docker run --rm -v "$PWD/output:/output:ro" ghcr.io/openzim/zim-tools:3.8.0 \
+            zimcheck --empty --checksum --integrity --metadata --favicon --main /output/ted_tests.zim
+
+      - name: Run integration test suite
+        run: |
+          docker run --rm \
+            -v "$PWD/scraper/tests-integration:/tests-integration:ro" \
+            -v "$PWD/output:/output:ro" \
+            ted2zim bash -c "pip install --no-cache-dir pytest==9.2.0 && pytest -v -p no:cacheprovider /tests-integration/integration.py"
+
+      - name: Serve the ZIM
+        run: |
+          docker run -d --name kiwix-serve -p 8080:8080 -v "$PWD/output:/data:ro" \
+            ghcr.io/kiwix/kiwix-tools:3.8.1 kiwix-serve --port 8080 /data/ted_tests.zim
+          curl --silent --fail --output /dev/null --retry 30 --retry-delay 2 --retry-all-errors \
+            http://localhost:8080/content/ted_tests/index.html
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: ui/package.json
+
+      - name: Install end-to-end tests
+        working-directory: ui
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Run end-to-end tests in a browser
+        working-directory: ui
+        env:
+          E2E_BASE_URL: http://localhost:8080/content/ted_tests/
+        run: npm run test:e2e
+
+      - name: Archive what failing end-to-end tests saw
+        # also when the job runs out of time
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-results
+          if-no-files-found: ignore
+          path: ui/e2e-results
+          retention-days: 7
