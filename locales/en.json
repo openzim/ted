@@ -3,7 +3,8 @@
 		"authors": []
 	},
 	"app": {
-		"loadFailure": "This content could not be loaded."
+		"loadFailure": "This content could not be loaded.",
+		"plainVersion": "Plain version"
 	},
 	"nav": {
 		"label": "Main",

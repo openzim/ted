@@ -3,7 +3,8 @@
 		"authors": []
 	},
 	"app": {
-		"loadFailure": "Message shown when the content of the ZIM could not be loaded at all."
+		"loadFailure": "Message shown when the content of the ZIM could not be loaded at all.",
+		"plainVersion": "Link at the bottom of every page, and after the message telling that the content could not be loaded. It leads to simple pages showing the same talks without needing JavaScript, for readers in which this interface does not work well."
 	},
 	"nav": {
 		"label": "Name of the main navigation menu, read by screen readers only.",

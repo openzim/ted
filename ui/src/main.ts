@@ -31,8 +31,7 @@ store
     app.mount('#app')
   })
   .catch((error) => {
-    // nothing is translated at this stage
+    // what index.html holds for when the interface does not start: plain pages
     console.error('Failed to initialize application:', error)
-    const root = document.getElementById('app')
-    if (root) root.textContent = 'This content could not be loaded.'
+    document.getElementById('fallback')?.classList.add('fallback--now')
   })

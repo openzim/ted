@@ -58,6 +58,20 @@ describe('TalkPlayer', () => {
     expect(wrapper.find('ogvjs-video').exists()).toBe(false)
   })
 
+  it('leaves the controls of the browser to a video whose skin did not come up', async () => {
+    const working = await mountPlayer()
+    expect(working.find('video').attributes('controls')).toBeUndefined()
+
+    // a skin which is not there: an element which stayed unknown, or failed
+    const closest = vi.spyOn(Element.prototype, 'closest').mockReturnValue(null)
+    try {
+      const wrapper = await mountPlayer()
+      expect(wrapper.find('video').attributes('controls')).toBeDefined()
+    } finally {
+      closest.mockRestore()
+    }
+  })
+
   it('falls back on ogv.js for what the browser cannot play', async () => {
     vi.mocked(canPlayNatively).mockReturnValue(false)
     const wrapper = await mountPlayer()
