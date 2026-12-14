@@ -15,6 +15,8 @@ test.describe('home page', () => {
   test('presents the ZIM and lists its talks', async ({ page }) => {
     await open(page)
     await expect(page.locator('h1')).toHaveText('TED tests')
+    // said once: the top bar only has the logo
+    await expect(page.locator('.app-header__home')).toHaveText('TED')
     await expect(page).toHaveTitle('TED tests')
     // the selection holds five talks, one may come and go
     expect((await cardTitles(page)).length).toBeGreaterThanOrEqual(4)
