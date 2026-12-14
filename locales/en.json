@@ -53,6 +53,10 @@
 			"18plus": "Over 18 minutes"
 		},
 		"inLanguage": "Talks available in {language}",
+		"moreInOtherLanguages": "{n} more in other languages | {n} more in other languages",
+		"emptyInLanguage": "No talk is available in {language} here.",
+		"inOtherLanguages": "{n} talk is available in other languages. | {n} talks are available in other languages.",
+		"changeLanguage": "Change language",
 		"retry": "Try again"
 	},
 	"topics": {
@@ -63,6 +67,7 @@
 		"count": "{n} topic | {n} topics",
 		"search": "Search for a topic",
 		"empty": "No topic matches your search.",
+		"otherLanguages": "{n} more topic has talks in other languages only. | {n} more topics have talks in other languages only.",
 		"notFound": "This topic could not be found"
 	},
 	"speaker": {

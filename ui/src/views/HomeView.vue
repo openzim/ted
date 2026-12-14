@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import TalkListing from '@/components/TalkListing.vue'
 import TopicPills from '@/components/TopicPills.vue'
+import { useTopics } from '@/composables/useTopics'
 import { useMainStore } from '@/stores/main'
 
 /** Number of topics offered on the home page, the most used ones */
@@ -12,7 +13,9 @@ const { t } = useI18n()
 const store = useMainStore()
 
 const playlist = computed(() => store.config?.playlist ?? null)
-const popularTopics = computed(() => (store.topics ?? []).slice(0, NB_POPULAR_TOPICS))
+// those having talks in the language talks are listed in: none leads nowhere
+const { topics } = useTopics()
+const popularTopics = computed(() => (topics.value ?? []).slice(0, NB_POPULAR_TOPICS))
 </script>
 
 <template>

@@ -128,6 +128,11 @@ export function serveZim(
   const languages = Array.from(new Set(talks.flatMap((talk) => talk.languages)))
   const nbPages = Math.max(1, Math.ceil(talks.length / pageSize))
   for (const language of languages) {
+    const counts: Record<string, number> = {}
+    for (const talk of talks.filter((talk) => talk.languages.includes(language))) {
+      for (const slug of new Set(talk.topics)) counts[slug] = (counts[slug] ?? 0) + 1
+    }
+    files.set(`./topics/${language}.json`, { language, counts })
     for (let page = 0; page < nbPages; page++) {
       const titles: Record<string, string> = {}
       for (const talk of talks.slice(page * pageSize, (page + 1) * pageSize)) {

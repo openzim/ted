@@ -7,6 +7,7 @@ exact totals.
 import json
 import os
 import re
+from collections import Counter
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
@@ -181,6 +182,18 @@ def test_most_viewed_talks(
 
 def test_topics(zim: Archive, config: schemas.Config, talks: list[schemas.TalkPreview]):
     topics = schemas.Topics.model_validate(read_json(zim, "topics.json")).topics
+    # topics tell how many talks they have in each language
+    for language in config.languages:
+        counts = schemas.TopicCounts.model_validate(
+            read_json(zim, f"topics/{language.code}.json")
+        ).counts
+        expected = Counter(
+            slug
+            for talk in talks
+            if language.code in talk.languages
+            for slug in set(talk.topics)
+        )
+        assert counts == dict(expected), language.code
     assert len(topics) >= MIN_TOPICS
     slugs = {topic.slug for topic in topics}
     # topics the selection was built from, and nothing the talks do not have

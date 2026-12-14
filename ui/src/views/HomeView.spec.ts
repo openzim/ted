@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import HomeView from './HomeView.vue'
 import { makeConfig, makeRouter, makeStore, makeTalk, serveZim } from '@/testing/fixtures'
+import type { Settings } from '@/stores/main'
 import type { Config, TopicInfo } from '@/types/zim'
 
 function makeTopics(count: number): TopicInfo[] {
@@ -12,9 +13,16 @@ function makeTopics(count: number): TopicInfo[] {
   }))
 }
 
-async function mountHome(config: Config, topics: TopicInfo[]) {
-  const zim = serveZim([makeTalk('1'), makeTalk('2')])
-  const { pinia } = makeStore({ config: { ...zim.config, ...config, talksCount: 2 }, topics })
+async function mountHome(config: Config, topics: TopicInfo[], settings: Partial<Settings> = {}) {
+  const zim = serveZim([
+    makeTalk('1', { topics: ['topic-2'], languages: ['en', 'fr'] }),
+    makeTalk('2', { topics: ['topic-1', 'topic-2'], languages: ['en', 'fr'] })
+  ])
+  const { pinia } = makeStore({
+    config: { ...zim.config, ...config, languages: zim.config.languages, talksCount: 2 },
+    topics,
+    settings
+  })
   const router = makeRouter()
   router.push('/')
   await router.isReady()
@@ -39,6 +47,13 @@ describe('HomeView', () => {
     const wrapper = await mountHome(config, makeTopics(3))
     expect(wrapper.find('h1').text()).toBe('The most popular')
     expect(wrapper.find('.page__lead').text()).toBe('Popular talks')
+  })
+
+  it('offers the topics most used in the language of the reader', async () => {
+    const wrapper = await mountHome(makeConfig(), makeTopics(20), { talkLanguage: 'fr' })
+    const pills = wrapper.findAll('.topic-pill').map((pill) => pill.text())
+    expect(pills).toEqual(['Topic 2', 'Topic 1'])
+    expect(wrapper.find('.home__all-topics').attributes('href')).toBe('/topics')
   })
 
   it('offers the most used topics, and a way to all of them', async () => {

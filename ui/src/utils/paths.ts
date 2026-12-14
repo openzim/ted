@@ -7,6 +7,11 @@
 export const CONFIG_PATH = './config.json'
 export const TOPICS_PATH = './topics.json'
 
+/** Number of talks of each topic in a language */
+export function topicCountsPath(language: string): string {
+  return `./topics/${language}.json`
+}
+
 /** Sets of pages listing all talks, in the orders readers can ask for */
 export const ALL_NEWEST = 'lists/all/newest'
 export const ALL_POPULAR = 'lists/all/popular'

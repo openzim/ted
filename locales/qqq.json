@@ -53,6 +53,10 @@
 			"18plus": "Choice of the duration menu."
 		},
 		"inLanguage": "Reminder, next to the number of talks of a list, that only the talks available in one language are listed. It is a link opening the settings, where this can be changed. {language} is the name of the language, in that language.",
+		"moreInOtherLanguages": "Follows \"listing.inLanguage\" in the same link, after a middle dot, when the list has talks which are not available in the language talks are listed in. Forms separated by pipes (|), one per plural category of your language, as for \"listing.count\". {n} is the number of these talks.",
+		"emptyInLanguage": "Message shown when a list, such as the talks of a topic, has no talk available in the language talks are listed in, but has talks in other languages. {language} is the name of the language, in that language.",
+		"inOtherLanguages": "Follows \"listing.emptyInLanguage\": tells how many talks the list has in other languages. Forms separated by pipes (|), one per plural category of your language, as for \"listing.count\". {n} is the number of these talks, at least one.",
+		"changeLanguage": "Button opening the settings, where the language talks are listed in can be changed.",
 		"retry": "Button shown after talks failed to load, to try again."
 	},
 	"topics": {
@@ -63,6 +67,7 @@
 		"count": "Number of topics, at least one. Forms separated by pipes (|), one per plural category of your language, in the order zero, one, two, few, many, other, keeping only the categories your language has: two forms in English (one | other), four in Russian (one | few | many | other), six in Arabic, a single one without any pipe in Japanese or Chinese. Do not use the characters | @ { } for anything else. {n} is the number of topics.",
 		"search": "Label of the field to search topics by name.",
 		"empty": "Message shown when no topic matches what the reader searched.",
+		"otherLanguages": "Shown under the list of topics when some topics are left out because none of their talks is available in the language talks are listed in. Forms separated by pipes (|), one per plural category of your language, as for \"listing.count\". {n} is the number of topics left out, at least one.",
 		"notFound": "Title shown when the requested topic is not in the ZIM."
 	},
 	"speaker": {
