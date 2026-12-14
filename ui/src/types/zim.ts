@@ -52,6 +52,13 @@ export interface Topics {
   topics: TopicInfo[]
 }
 
+/** topics/<language>.json: how many talks each topic has in one language */
+export interface TopicCounts {
+  language: string
+  /** by slug of topic: a topic which is not listed has no talk in this language */
+  counts: Record<string, number>
+}
+
 export interface TalkPreview {
   id: string
   /**

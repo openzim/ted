@@ -19,6 +19,12 @@ def topic_list(slug: str) -> str:
     return f"lists/topics/{slug}"
 
 
+def topic_counts(language: str) -> str:
+    """Number of talks of each topic in a language"""
+
+    return f"topics/{language}.json"
+
+
 def speaker_list(key: str) -> str:
     """Set of pages listing the talks of a speaker, most recent first"""
 

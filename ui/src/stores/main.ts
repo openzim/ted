@@ -9,6 +9,7 @@ import type {
   TalkPreview,
   TalksPage,
   TitlesPage,
+  TopicCounts,
   TopicInfo,
   Topics
 } from '@/types/zim'
@@ -18,6 +19,7 @@ import {
   listPagePath,
   talkPath,
   titlesPagePath,
+  topicCountsPath,
   speakerPath
 } from '@/utils/paths'
 
@@ -66,11 +68,13 @@ function storedSettings(): Settings {
 // the state: thousands of talks which never change need not be watched.
 const listPages = new Map<string, Promise<TalkPreview[]>>()
 const titlesPages = new Map<string, Promise<Record<string, string> | null>>()
+const topicCounts = new Map<string, Promise<void>>()
 
 /** Forgets what was fetched: for tests, which each have their own ZIM */
 export function forgetPages() {
   listPages.clear()
   titlesPages.clear()
+  topicCounts.clear()
 }
 
 export const useMainStore = defineStore('main', {
@@ -82,6 +86,11 @@ export const useMainStore = defineStore('main', {
      * far. A talk whose title in a language is its default title is not listed.
      */
     titles: {} as Record<string, Record<number, Record<string, string>>>,
+    /**
+     * Number of talks of topics by slug, by language, for the languages asked
+     * so far. A topic which is not listed has no talk in the language.
+     */
+    topicCounts: {} as Record<string, Record<string, number>>,
     settings: storedSettings(),
     /** whether the dialog of settings is shown */
     isSettingsOpen: false
@@ -105,6 +114,19 @@ export const useMainStore = defineStore('main', {
     async fetchTopics(): Promise<TopicInfo[]> {
       this.topics ??= (await fetchJson<Topics>(TOPICS_PATH)).topics
       return this.topics
+    },
+    /** Fetches how many talks topics have in a language, unless known */
+    fetchTopicCounts(language: string): Promise<void> {
+      let pending = topicCounts.get(language)
+      if (!pending) {
+        pending = fetchJson<TopicCounts>(topicCountsPath(language)).then((file) => {
+          this.topicCounts[language] = markRaw(file.counts)
+        })
+        topicCounts.set(language, pending)
+        // a failure is not kept: counts are asked again next time
+        pending.catch(() => topicCounts.delete(language))
+      }
+      return pending
     },
     /** Talks of a page of a list (see TalksPage) */
     fetchListPage(list: string, page: number): Promise<TalkPreview[]> {

@@ -524,6 +524,18 @@ def test_add_listings(make_scraper, tmp_path):
         ("science", 2),
     ]
 
+    # topics in each language: only those having talks in it
+    counts = {
+        path.stem: schemas.TopicCounts.model_validate_json(path.read_text())
+        for path in (folder / "topics").iterdir()
+    }
+    assert {language: found.counts for language, found in counts.items()} == {
+        "en": {"science": 1, "art": 2},
+        "es": {"science": 1},
+        "fr": {"science": 1, "art": 1},
+    }
+    assert counts["es"].language == "es"
+
     titles = schemas.TitlesPage.model_validate_json(
         (folder / "titles" / "fr" / "0.json").read_text()
     )

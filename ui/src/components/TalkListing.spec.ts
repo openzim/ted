@@ -165,7 +165,8 @@ describe('TalkListing', () => {
     expect(zim.fetched('titles/')).toEqual(['titles/fr/0'])
     // the reader is told, and can change it
     const reminder = wrapper.find('.talk-listing__language')
-    expect(reminder.text()).toBe('Talks available in Français')
+    // and that there is more to see in other languages
+    expect(reminder.text()).toBe('Talks available in Français · 2 more in other languages')
     await reminder.trigger('click')
     expect(wrapper.emitted('settings')).toHaveLength(1)
   })
@@ -200,7 +201,7 @@ describe('TalkListing', () => {
     expect(zim.fetched('lists/')).toEqual(['lists/topics/education/0'])
   })
 
-  it('knows the number of talks of a topic in a language all talks are in', async () => {
+  it('knows the number of talks of a topic in the language of the reader', async () => {
     const talks = makeTalks(400, (index) => ({
       topics: index % 2 ? ['education'] : ['art'],
       languages: index % 4 ? ['en'] : ['en', 'fr']
@@ -211,9 +212,54 @@ describe('TalkListing', () => {
       settings: { talkLanguage: 'en' }
     })
     expect(count(english.wrapper)).toBe('200 talks')
-    // not all talks are in French: it takes reading the topic to count them
+    // all talks are in English: nothing more to see in other languages
+    expect(english.wrapper.find('.talk-listing__language').text()).toBe(
+      'Talks available in English'
+    )
+    // topics know how many talks they have in each language
     const french = await mountListing(zim, { topic: 'art', settings: { talkLanguage: 'fr' } })
-    expect(count(french.wrapper)).toBe('')
+    expect(count(french.wrapper)).toBe('100 talks')
+    expect(french.wrapper.find('.talk-listing__language').text()).toBe(
+      'Talks available in Français · 100 more in other languages'
+    )
+  })
+
+  it('counts the talks of a topic by reading it when topics cannot tell', async () => {
+    const talks = makeTalks(4, (index) => ({
+      topics: ['art'],
+      languages: index ? ['en'] : ['en', 'fr']
+    }))
+    const zim = serveZim(talks)
+    zim.failing.add('./topics/fr.json')
+    const { wrapper } = await mountListing(zim, { topic: 'art', settings: { talkLanguage: 'fr' } })
+    expect(titles(wrapper)).toEqual(['Talk 0'])
+    expect(count(wrapper)).toBe('1 talk')
+  })
+
+  it('does not tell how many talks other languages have when talks are searched', async () => {
+    const talks = makeTalks(4, (index) => (index % 2 ? { languages: ['en', 'fr'] } : {}))
+    const zim = serveZim(talks)
+    const { wrapper } = await mountListing(zim, {
+      address: '/?q=talk',
+      settings: { talkLanguage: 'fr' }
+    })
+    expect(wrapper.find('.talk-listing__language').text()).toBe('Talks available in Français')
+  })
+
+  it('tells when a topic only has talks in other languages', async () => {
+    const talks = makeTalks(3, (index) =>
+      index ? { topics: ['art'] } : { topics: ['science'], languages: ['en', 'fr'] }
+    )
+    const zim = serveZim(talks)
+    const { wrapper } = await mountListing(zim, { topic: 'art', settings: { talkLanguage: 'fr' } })
+    expect(count(wrapper)).toBe('No talk')
+    const empty = wrapper.find('.talk-listing__empty')
+    expect(empty.text()).toContain('No talk is available in Français here.')
+    expect(empty.text()).toContain('2 talks are available in other languages.')
+    // nothing to reset: what helps is another language
+    expect(empty.text()).not.toContain('Show all talks')
+    await empty.find('button').trigger('click')
+    expect(wrapper.emitted('settings')).toHaveLength(1)
   })
 
   it('sorts a topic by views by reading all of it', async () => {

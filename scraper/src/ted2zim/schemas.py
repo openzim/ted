@@ -73,6 +73,19 @@ class Topics(ZimModel):
     topics: list[TopicInfo]
 
 
+class TopicCounts(ZimModel):
+    """topics/<language>.json: how many talks each topic has in one language
+
+    Lists of topics follow the language talks are listed in: a topic without
+    any talk in that language is not offered.
+    """
+
+    language: str
+    # by slug of topic, for the topics having talks in this language: a topic
+    # which is not listed has none
+    counts: dict[str, int]
+
+
 class TalkPreview(ZimModel):
     """What lists of talks show about a talk"""
 

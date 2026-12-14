@@ -45,6 +45,11 @@ export interface ListScope {
   /** its number of talks, null while it is not known */
   count: number | null
   /**
+   * its number of talks in the language talks are listed in, when that is
+   * known without reading the list
+   */
+  languageCount?: number | null
+  /**
    * whether its talks are listed whatever their language: the talks of a
    * speaker are few, and the reader asked for that speaker
    */
@@ -304,8 +309,21 @@ export function useTalkListing(scope: Ref<ListScope | null>) {
     // languages know how many talks they have, among all talks
     const inLanguage = store.languagesByCode.get(language)?.talksCount ?? null
     if (!scope.value) return inLanguage
+    if (typeof scope.value.languageCount === 'number') return scope.value.languageCount
     // a language all talks are in, as English often is, leaves no talk out
     return inLanguage === store.config?.talksCount ? sourceCount.value : null
+  })
+
+  /**
+   * Number of talks of the list which are left out for not being in the
+   * language talks are listed in; 0 when it is not known, as when the reader
+   * searches or filters.
+   */
+  const otherLanguages = computed(() => {
+    const { query, duration, language } = criteria.value
+    if (!language || query.trim() || duration) return 0
+    if (sourceCount.value === null || total.value === null) return 0
+    return Math.max(0, sourceCount.value - total.value)
   })
 
   const hasChoices = computed(() => !!(choices.value.query || choices.value.duration))
@@ -316,6 +334,7 @@ export function useTalkListing(scope: Ref<ListScope | null>) {
     choose,
     talks,
     total,
+    otherLanguages,
     titleOf,
     titleLanguage: talkLanguage,
     /** language talks are restricted to, null when all languages are listed */

@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import TalkFilters from '@/components/TalkFilters.vue'
 import TalkGrid from '@/components/TalkGrid.vue'
 import { useTalkListing, type ListScope } from '@/composables/useTalkListing'
+import { useTopics } from '@/composables/useTopics'
 import { useMainStore } from '@/stores/main'
 import { speakerList, topicList } from '@/utils/paths'
 
@@ -26,11 +27,13 @@ const emit = defineEmits<{
 
 const { t, locale } = useI18n()
 const store = useMainStore()
+const { countOf } = useTopics()
 const {
   choices,
   choose,
   talks,
   total,
+  otherLanguages,
   titleOf,
   titleLanguage,
   listedLanguage,
@@ -53,7 +56,7 @@ const {
     // the number of talks of a topic comes with topics
     const count =
       store.topics === null ? null : (store.topicsBySlug.get(props.topic)?.talksCount ?? 0)
-    return { list: topicList(props.topic), count }
+    return { list: topicList(props.topic), count, languageCount: countOf(props.topic) }
   })
 )
 
@@ -72,6 +75,14 @@ const languageName = computed(() => {
   // only said when talks are left out for it
   const language = listedLanguage.value ? store.languagesByCode.get(listedLanguage.value) : null
   return language ? language.endonym || language.name : null
+})
+
+/** What tells talks are those of a language, and that other languages have more */
+const languageReminder = computed(() => {
+  const reminder = t('listing.inLanguage', { language: languageName.value })
+  if (!otherLanguages.value) return reminder
+  const more = t('listing.moreInOtherLanguages', { n: otherLanguages.value }, otherLanguages.value)
+  return `${reminder} · ${more}`
 })
 
 const isEmpty = computed(() => isComplete.value && !talks.value.length)
@@ -94,7 +105,7 @@ const isEmpty = computed(() => isComplete.value && !talks.value.length)
         class="talk-listing__language"
         @click="emit('settings')"
       >
-        {{ t('listing.inLanguage', { language: languageName }) }}
+        {{ languageReminder }}
       </button>
     </p>
 
@@ -116,7 +127,15 @@ const isEmpty = computed(() => isComplete.value && !talks.value.length)
       </template>
     </v-alert>
 
-    <div v-if="isEmpty" class="talk-listing__empty">
+    <!-- nothing in the language talks are listed in: other languages have some -->
+    <div v-if="isEmpty && otherLanguages && languageName" class="talk-listing__empty">
+      <p>{{ t('listing.emptyInLanguage', { language: languageName }) }}</p>
+      <p>{{ t('listing.inOtherLanguages', { n: otherLanguages }, otherLanguages) }}</p>
+      <v-btn variant="outlined" @click="emit('settings')">
+        {{ t('listing.changeLanguage') }}
+      </v-btn>
+    </div>
+    <div v-else-if="isEmpty" class="talk-listing__empty">
       <p>{{ t('listing.empty') }}</p>
       <v-btn v-if="hasChoices" variant="outlined" @click="choose({ query: '', duration: '' })">
         {{ t('listing.reset') }}

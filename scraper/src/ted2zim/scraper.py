@@ -768,8 +768,21 @@ class Ted2Zim:
                 if preview not in talks_of_topics[topic.slug][-1:]:
                     topics[topic.slug].talks_count += 1
                     talks_of_topics[topic.slug].append(preview)
+        # how many talks topics have in each language: lists of topics follow
+        # the language talks are listed in
+        topic_counts: dict[str, dict[str, int]] = {}
         for slug, talks in talks_of_topics.items():
             self._add_list(paths.topic_list(slug), talks, output)
+            for preview in talks:
+                for language in preview.languages:
+                    counts = topic_counts.setdefault(language, {})
+                    counts[slug] = counts.get(slug, 0) + 1
+        for language, counts in topic_counts.items():
+            output.add_file(
+                paths.topic_counts(language),
+                content=schemas.TopicCounts(language=language, counts=counts).to_json(),
+                mimetype="application/json",
+            )
 
         # speakers: who they are, and the list of their talks
         speakers: dict[str, schemas.SpeakerPage] = {}

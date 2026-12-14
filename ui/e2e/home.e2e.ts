@@ -219,6 +219,51 @@ test.describe('topics', () => {
     await expect(page.locator('.talk-card__title', { hasText: STABLE_TALK.title })).toBeVisible()
   })
 
+  test('follow the language talks are listed in', async ({ page }) => {
+    await open(page, '/topics')
+    // the language with the fewest talks: the one most likely to leave topics out
+    const { language, counts, slugs } = await page.evaluate(async () => {
+      const read = async (path: string) => (await fetch(path)).json()
+      const { languages } = await read('./config.json')
+      const language: string = languages[languages.length - 1].code
+      const counts: Record<string, number> = (await read(`./topics/${language}.json`)).counts
+      const topics: { slug: string }[] = (await read('./topics.json')).topics
+      return { language, counts, slugs: topics.map((topic) => topic.slug) }
+    })
+    await page.evaluate(
+      (talkLanguage) =>
+        window.localStorage.setItem('ted2zim-ui-settings', JSON.stringify({ talkLanguage })),
+      language
+    )
+    await page.reload()
+    // only the topics having talks in that language, with how many
+    const listed = Object.keys(counts)
+    await expect(page.locator('.topic-pill')).toHaveCount(listed.length)
+    const others = slugs.filter((slug) => !counts[slug])
+    if (others.length) {
+      await expect(page.locator('.topics__others')).toContainText(
+        others.length === 1 ? '1 more topic has' : `${others.length} more topics have`
+      )
+    } else {
+      await expect(page.locator('.topics__others')).toHaveCount(0)
+    }
+    const pill = page.locator('.topic-pill').first()
+    const slug = decodeURIComponent((await pill.getAttribute('href'))?.split('/topics/')[1] ?? '')
+    await expect(pill.locator('.topic-pill__count')).toHaveText(String(counts[slug]))
+    // which is what their page lists
+    await pill.click()
+    await expect(page.locator('.talk-card')).toHaveCount(counts[slug])
+    await expect(page.locator('.talk-listing__count')).toHaveText(
+      counts[slug] === 1 ? '1 talk' : `${counts[slug]} talks`
+    )
+    // a topic of other languages says so, rather than looking empty
+    test.skip(!others.length, 'all topics have talks in every language of this selection')
+    await open(page, `/topics/${others[0]}`)
+    await expect(page.locator('.talk-listing__empty')).toContainText('in other languages')
+    await page.getByRole('button', { name: 'Change language' }).click()
+    await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible()
+  })
+
   test('survive a reload, even with a plus sign in their address', async ({ page }) => {
     await open(page, '/topics')
     const pill = page.locator('.topic-pill[href*="+"]').first()
