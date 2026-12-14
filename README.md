@@ -54,7 +54,7 @@ docker run --rm -v "$PWD/output:/output" ghcr.io/openzim/ted \
 `--name` is required: it identifies the ZIM and names its file, to which the date is added (`ted_coral-reefs_2026-12.zim`).
 
 > [!NOTE]
-> Videos are always re-encoded, which is what takes time. On a desktop computer, the 14-minute talk above takes about 25 minutes with the default settings, which favour small and sharp videos. The twelve talks of the topic above take 4 minutes with `--format mp4 --quality low --threads 6`, at the cost of sharpness.
+> Videos are always re-encoded, which is what takes time. On a desktop computer, with the default settings, which favour small and sharp videos, the 14-minute talk above takes about 25 minutes, the eight talks of the playlist about 3 hours and the twelve talks of the topic about 4 hours. The same topic takes 4 minutes with `--format mp4 --quality low --threads 6`, at the cost of sharpness and size.
 
 ## Main options
 
