@@ -157,7 +157,13 @@ test.describe('home page', () => {
     expect(titles).toHaveLength(inFrench.length)
     expect(all).toBe((await listedTalks(page)).length)
     expect(titles.join(' ')).toMatch(/religion/i)
-    await expect(page.locator('.talk-listing__language')).toHaveText('Talks available in Français')
+    // the reader is told what is listed, and what is left out
+    const others = all - inFrench.length
+    await expect(page.locator('.talk-listing__language')).toHaveText(
+      others
+        ? `Talks available in Français · ${others} more in other languages`
+        : 'Talks available in Français'
+    )
 
     // the choice is kept for the next visit
     await page.reload()

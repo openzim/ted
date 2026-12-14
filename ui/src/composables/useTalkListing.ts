@@ -183,6 +183,22 @@ export function useTalkListing(scope: Ref<ListScope | null>) {
     language: string
   } | null = null
 
+  /** Adds the matching talks of a page just read to those found so far */
+  function keep(current: NonNullable<typeof reading>, matching: TalkPreview[]) {
+    if (current.oldestFirst) {
+      // pages are read from the last one: talks of earlier pages come first
+      const undated = matching.filter((talk) => !talk.publishedAt).reverse()
+      current.undated = [...undated, ...current.undated]
+      current.found.push(...matching.filter((talk) => talk.publishedAt))
+    } else {
+      current.found.push(...matching)
+    }
+    if (current.nextPage >= current.source.length) {
+      current.found.push(...current.undated)
+      current.undated = []
+    }
+  }
+
   /** Shows `wanted` talks, reading pages until that many are found or none is left */
   async function showUpTo(wanted: number) {
     const current = reading
@@ -201,19 +217,7 @@ export function useTalkListing(scope: Ref<ListScope | null>) {
         }
         if (reading !== current) return
         current.nextPage += 1
-        const matching = page.filter(current.matches)
-        if (current.oldestFirst) {
-          // pages are read from the last one: talks of earlier pages come first
-          const undated = matching.filter((talk) => !talk.publishedAt).reverse()
-          current.undated = [...undated, ...current.undated]
-          current.found.push(...matching.filter((talk) => talk.publishedAt))
-        } else {
-          current.found.push(...matching)
-        }
-        if (current.nextPage >= current.source.length) {
-          current.found.push(...current.undated)
-          current.undated = []
-        }
+        keep(current, page.filter(current.matches))
       }
       const shown = current.found.slice(0, current.wanted)
       // titles of what is about to be shown, so that cards do not change under the eyes
