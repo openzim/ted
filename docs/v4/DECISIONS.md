@@ -459,6 +459,14 @@ per speaker. No script is needed for any of it.
   a failure nobody thought of needs no code of ours to be noticed. That
   link says so to plain pages (`#plain`, remembered for the tab), which then
   stay instead of forwarding, and offer the way back to the interface.
+  Errors only count in browsers taking the modern build: the others throw
+  two on their way to the legacy build, which then starts fine (found by the
+  review); for them a missing file shows the message at once, anything else
+  after six seconds.
+- **The interface starts, then misbehaves**: once started, nothing of the
+  above is left. Every page of the interface therefore ends with a discreet
+  link to its plain version. Always there rather than shown on failure: a
+  player which does not play in some reader raises no error to catch.
 - **The same idea in the player**: the video keeps the controls of the
   browser until the Video.js skin is seen to have made its own. Failures are
   not detected; the fallback is what is there until success is proven.
@@ -470,6 +478,10 @@ per speaker. No script is needed for any of it.
 - Rejected: Video.js on plain pages with a fallback on failure (the
   maintainer asked for robust first); server-side rendering of the Vue
   application (a second way to build the same pages, for a fallback).
+
+Plain pages are written for engines in which little works: their script and
+the one of `index.html` are ES5, colours are given before their custom
+properties, spacing does without flex gaps.
 
 Cost, measured on the reference selection: 2 to 10 kB per talk before
 compression, 1 to 2 kB after, depending on its number of subtitles; so in the

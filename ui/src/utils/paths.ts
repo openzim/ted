@@ -54,3 +54,13 @@ export function zimUrl(path: string): string {
  * index.html holds the same link, for when the interface does not even start.
  */
 export const PLAIN_HOME = './plain/all/0.html#plain'
+
+/** The plain page of a talk, see PLAIN_HOME */
+export function plainTalkPath(slug: string): string {
+  return `./plain/talks/${encodeURIComponent(slug)}.html#plain`
+}
+
+/** The plain page of a speaker, see PLAIN_HOME */
+export function plainSpeakerPath(slug: string): string {
+  return `./plain/speakers/${encodeURIComponent(slug)}.html#plain`
+}

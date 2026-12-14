@@ -226,8 +226,9 @@ test.describe('speaker page', () => {
     await openStableTalk(page)
     await page.locator('.talk__speaker-name a').first().click()
     const card = page.locator('.talk-card').first()
-    await card.scrollIntoViewIfNeeded()
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    // where the reader is when they click: the card is brought into view for that
+    await card.scrollIntoViewIfNeeded()
     const scrolled = await page.evaluate(() => window.scrollY)
     expect(scrolled).toBeGreaterThan(0)
     await card.click()

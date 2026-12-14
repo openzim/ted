@@ -32,10 +32,13 @@
         animation: none;
       }
       .fallback a {
-        display: inline-block;
+        display: block;
         padding: 0.5em 0;
         color: inherit;
         font-weight: 600;
+      }
+      [hidden] {
+        display: none !important;
       }
       @keyframes fallback-shows {
         to {
@@ -57,6 +60,7 @@
       <p class="fallback" id="fallback">
         The interface is taking long to start, or cannot run in this reader.<br />
         <a id="fallback-link" href="./plain/all/0.html#plain">Use the plain version</a>
+        <a id="fallback-all" href="./plain/all/0.html#plain" hidden>All talks, plain version</a>
       </p>
     </div>
     <noscript>
@@ -71,12 +75,21 @@
         var link = document.getElementById('fallback-link')
         // the plain page of what was asked for, when there is one
         var asked = location.hash.match(/^#\/(talks|speakers)\/([^/?#]+)/)
-        if (asked) link.setAttribute('href', './plain/' + asked[1] + '/' + asked[2] + '.html#plain')
-        function show() {
+        if (asked) {
+          link.setAttribute('href', './plain/' + asked[1] + '/' + asked[2] + '.html#plain')
+          // what was asked for may not exist: the list of all talks always does
+          document.getElementById('fallback-all').removeAttribute('hidden')
+        }
+        function show(event) {
+          // A file which cannot be fetched is a failure everywhere. An error is
+          // one in browsers taking the modern build only: the others throw two
+          // of them on their way to the legacy build, which then starts fine.
+          var target = event && event.target
+          var missing = target && target !== window && /^(SCRIPT|LINK)$/.test(target.tagName)
+          if (!missing && !window.__vite_is_modern_browser) return
           var fallback = document.getElementById('fallback')
           if (fallback) fallback.className = 'fallback fallback--now'
         }
-        // a script which fails or cannot be fetched
         window.addEventListener('error', show, true)
         window.addEventListener('unhandledrejection', show)
       })()

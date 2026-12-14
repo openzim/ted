@@ -8,7 +8,8 @@
 ;(function () {
   var script = document.currentScript
   if (!script) return
-  var KEY = 'ted2zim-plain'
+  // one ZIM among others served from the same place: each is told apart
+  var KEY = 'ted2zim-plain:' + location.pathname.split('/plain/')[0]
   var plain = location.hash === '#plain'
   try {
     if (plain) sessionStorage.setItem(KEY, '1')
@@ -30,7 +31,7 @@
     var back = document.querySelector('a.full')
     if (!back) return
     back.setAttribute('href', full)
-    back.hidden = false
+    back.removeAttribute('hidden')
     back.addEventListener('click', function () {
       try {
         sessionStorage.removeItem(KEY)

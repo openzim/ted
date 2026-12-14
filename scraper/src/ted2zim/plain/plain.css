@@ -1,4 +1,9 @@
-/* Look of the plain pages: no script, nothing fetched but this file */
+/*
+ * Look of the plain pages: no script, nothing fetched but this file.
+ *
+ * These pages are for readers in which little works: colours are first given
+ * for engines without custom properties, and spacing does without flex gaps.
+ */
 :root {
   color-scheme: light dark;
   --background: #f6f6f6;
@@ -23,7 +28,9 @@
 }
 body {
   margin: 0;
+  background: #f6f6f6;
   background: var(--background);
+  color: #1f1f1f;
   color: var(--text);
   font:
     16px/1.5 system-ui,
@@ -36,7 +43,9 @@ a {
   color: inherit;
 }
 header {
+  background: #fff;
   background: var(--surface);
+  border-bottom: 1px solid #d9d9d9;
   border-bottom: 1px solid var(--border);
 }
 header div,
@@ -45,18 +54,18 @@ main {
   margin: 0 auto;
   padding: 12px 16px;
 }
-header div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  align-items: baseline;
+header a,
+header span {
+  display: inline-block;
+  margin-right: 16px;
+  padding: 4px 0;
 }
 header .home {
   font-weight: 700;
   text-decoration: none;
 }
 header .full {
-  margin-inline-start: auto;
+  color: #c8102e;
   color: var(--accent);
 }
 h1 {
@@ -67,10 +76,12 @@ h1 {
 h2 {
   margin: 32px 0 8px;
   padding-bottom: 4px;
+  border-bottom: 1px solid #d9d9d9;
   border-bottom: 1px solid var(--border);
   font-size: 1.1rem;
 }
 .muted {
+  color: #5f5f5f;
   color: var(--muted);
   font-size: 0.875rem;
 }
@@ -89,6 +100,7 @@ video {
   margin: 12px 0 0;
   padding: 10px 16px;
   border-radius: 4px;
+  background: #c8102e;
   background: var(--accent);
   color: #fff;
   font-weight: 600;
@@ -107,12 +119,13 @@ summary {
   cursor: pointer;
 }
 .links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
   margin: 4px 0 0;
   padding: 0;
   list-style: none;
+}
+.links li {
+  display: inline-block;
+  margin-right: 16px;
 }
 .links a {
   display: inline-block;
@@ -120,13 +133,14 @@ summary {
 }
 .speaker {
   display: flex;
-  gap: 12px;
   align-items: center;
   margin: 12px 0;
 }
 .speaker img {
+  flex: none;
   width: 64px;
   height: 64px;
+  margin-right: 12px;
   border-radius: 50%;
   object-fit: cover;
 }
@@ -151,6 +165,7 @@ summary {
   width: 100%;
   aspect-ratio: 16 / 9;
   border-radius: 4px;
+  background: #d9d9d9;
   background: var(--border);
   object-fit: cover;
 }
@@ -164,14 +179,15 @@ summary {
   text-decoration: underline;
 }
 nav.pages {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 24px;
-  align-items: baseline;
   margin: 24px 0;
 }
-nav.pages a {
+nav.pages a,
+nav.pages span {
+  display: inline-block;
+  margin-right: 24px;
   padding: 8px 0;
+}
+nav.pages a {
   font-weight: 600;
 }
 [hidden] {

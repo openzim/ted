@@ -126,7 +126,12 @@ at and how.
 - **The interface failing for real.** The message offering plain pages was
   tried by blocking the scripts of the interface or its configuration, and
   by slowing it down. No reader in which the interface really fails was at
-  hand: there, the message shows after six seconds at the latest.
+  hand: there, the message shows after six seconds at the latest. Browsers
+  taking the legacy build (Chrome 61 to 104, Safari 11 to 16.3) were played
+  by Chromium made to fail the test of modernity, not run for real.
+- **Plain pages in old engines.** Their stylesheet has fallbacks for
+  engines without custom properties or flex gaps, written without such an
+  engine to look at the result.
 - **Search results in readers.** What the search of readers finds are now
   the plain pages, which forward to the interface by script. Tried through
   the search and suggestions of `kiwix-serve` only.

@@ -96,6 +96,20 @@ test.describe('where the interface runs', () => {
     await expect(page).toHaveURL(/index\.html#\/topics$/)
   })
 
+  test('every page of the interface leads to its plain version, which stays', async ({ page }) => {
+    // the way out of an interface which starts but misbehaves in a reader
+    await page.goto(`index.html#/talks/${STABLE_TALK.slug}`)
+    await expect(page.locator('h1.talk__title')).toHaveText(STABLE_TALK.title)
+    await page.locator('.app__footer a').click()
+    await expect(page).toHaveURL(new RegExp(`${PLAIN_TALK}#plain$`))
+    await expect(page.locator('video')).toHaveJSProperty('controls', true)
+    await page.getByRole('link', { name: 'Full version' }).click()
+    await expect(page.locator('h1.talk__title')).toHaveText(STABLE_TALK.title)
+
+    await page.goto('index.html#/topics')
+    await expect(page.locator('.app__footer a')).toHaveAttribute('href', `./${PLAIN_LIST}#plain`)
+  })
+
   test('the interface does not show its way out when it starts', async ({ page }) => {
     await page.goto('index.html')
     await expect(page.locator('.talk-card').first()).toBeVisible()
@@ -136,6 +150,55 @@ test.describe('where the interface does not start', () => {
 
     // what was provoked
     misbehaviour.failures.length = 0
+    misbehaviour.errors.length = 0
+  })
+
+  test('readers always have a way to all talks', async ({ page, misbehaviour }) => {
+    await page.route(/assets\/index-.*\.js/, (route) => route.abort())
+    // what was asked for may not be in the ZIM
+    await page.goto('index.html#/talks/not_a_talk')
+    await expect(page.getByRole('link', { name: 'Use the plain version' })).toBeVisible()
+    await page.getByRole('link', { name: 'All talks, plain version' }).click()
+    await expect(page).toHaveURL(new RegExp(`${PLAIN_LIST}#plain$`))
+    await expect(page.locator('.talks li').first()).toBeVisible()
+
+    // nothing in particular was asked for: one link is enough
+    await page.goto('index.html#/topics')
+    await expect(page.getByRole('link', { name: 'Use the plain version' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'All talks, plain version' })).toBeHidden()
+    misbehaviour.failures.length = 0
+    misbehaviour.errors.length = 0
+  })
+
+  test('browsers taking the legacy build are not told that it fails', async ({
+    page,
+    misbehaviour
+  }) => {
+    // What a browser knowing modules but not recent JavaScript does: it fails
+    // the test of modernity and chokes on the modern build, then loads the
+    // legacy one. Both errors are expected, and the interface starts.
+    await page.route(/index\.html$/, async (route) => {
+      const response = await route.fetch()
+      const html = (await response.text()).replace(
+        'window.__vite_is_modern_browser=true',
+        'throw Error("not a modern browser")'
+      )
+      expect(html).toContain('not a modern browser')
+      await route.fulfill({ response, body: html })
+    })
+    await page.route(/assets\/index-(?!legacy).*\.js/, (route) =>
+      route.fulfill({ contentType: 'text/javascript', body: 'this is (not JavaScript' })
+    )
+    await page.route(/assets\/index-legacy-.*\.js/, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 2000))
+      await route.continue()
+    })
+    await page.goto('index.html', { waitUntil: 'commit' })
+    await page.waitForTimeout(1500)
+    await expect(page.locator('#fallback')).toBeHidden()
+    await expect(page.locator('.talk-card').first()).toBeVisible()
+    await expect(page.locator('#fallback')).toHaveCount(0)
+    expect(misbehaviour.errors.length).toBeGreaterThan(0)
     misbehaviour.errors.length = 0
   })
 

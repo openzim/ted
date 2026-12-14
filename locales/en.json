@@ -4,7 +4,7 @@
 	},
 	"app": {
 		"loadFailure": "This content could not be loaded.",
-		"plainVersion": "Use the plain version"
+		"plainVersion": "Plain version"
 	},
 	"nav": {
 		"label": "Main",

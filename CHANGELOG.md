@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `--quality` to choose the quality videos are re-encoded with: `low`, `medium` (webm only) or `high` (#160)
 - `--stats-filename` to report progress in a JSON file, as expected by the Zimfarm (#186)
 - Talks can be found through the search of readers: title, speaker and description are indexed
-- Readers without JavaScript, or in which the interface fails to start, get plain pages instead of nothing: a list of all talks, a page per talk whose video is played by the browser itself and can be downloaded with its subtitles, a page per speaker. These pages are what the search of readers finds; they forward to the interface where it runs
+- Readers without JavaScript, or in which the interface fails to start, get plain pages instead of nothing: a list of all talks, a page per talk whose video is played by the browser itself and can be downloaded with its subtitles, a page per speaker. These pages are what the search of readers finds; they forward to the interface where it runs, and every page of the interface links to its plain version
 - The player keeps the controls of the browser on a video whose Video.js skin did not come up
 - Talks can be searched by title or speaker, sorted (newest, oldest, most viewed) and filtered by duration; these choices are kept in the address of the page (#56)
 - Settings, opened from the top bar: the language talks are listed and presented in (the reader's by default, #195), subtitles (automatic, off or a language), and the language of the interface. They hold for all talks and are remembered
