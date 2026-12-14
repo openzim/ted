@@ -22,10 +22,12 @@ function backToTop(name: string) {
 <template>
   <v-app-bar flat density="comfortable" color="surface" class="app-header-bar">
     <v-container class="app-header">
-      <RouterLink :to="{ name: 'home' }" class="app-header__home" @click="backToTop('home')">
-        <span class="app-header__logo">TED</span>
-        <span class="app-header__title" dir="auto">{{ store.config?.title }}</span>
-      </RouterLink>
+      <!-- the logo alone: titles of ZIMs name TED too, and the home page shows them -->
+      <div class="app-header__home">
+        <RouterLink :to="{ name: 'home' }" class="app-header__logo" @click="backToTop('home')">
+          TED
+        </RouterLink>
+      </div>
       <nav class="app-header__nav" :aria-label="t('nav.label')">
         <RouterLink :to="{ name: 'home' }" class="app-header__link" @click="backToTop('home')">
           {{ t('nav.talks') }}
@@ -64,13 +66,8 @@ function backToTop(name: string) {
 }
 
 .app-header__home {
-  display: flex;
   flex: 1;
-  align-items: baseline;
-  gap: 12px;
   min-width: 0;
-  color: inherit;
-  text-decoration: none;
 }
 
 .app-header__logo {
@@ -78,13 +75,7 @@ function backToTop(name: string) {
   font-size: 1.75rem;
   font-weight: 900;
   letter-spacing: -0.04em;
-}
-
-.app-header__title {
-  overflow: hidden;
-  font-size: 0.9375rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-decoration: none;
 }
 
 .app-header__nav {
@@ -108,11 +99,5 @@ function backToTop(name: string) {
 .app-header__link--active,
 .app-header__link.router-link-exact-active {
   border-bottom-color: rgb(var(--v-theme-primary));
-}
-
-@media (max-width: 600px) {
-  .app-header__title {
-    display: none;
-  }
 }
 </style>
