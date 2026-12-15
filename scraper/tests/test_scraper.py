@@ -5,6 +5,7 @@ from conftest import make_video
 
 from ted2zim import schemas
 from ted2zim import scraper as scraper_module
+from ted2zim.constants import UsageError
 from ted2zim.media.video import VideoError
 from ted2zim.output import FolderOutput
 from ted2zim.scraper import ProcessedTalk, Ted2Zim
@@ -361,6 +362,37 @@ def test_compute_metadata_of_playlist(make_scraper):
     # too long for a description: shortened, and kept whole as long description
     assert len(scraper.description) <= 80
     assert scraper.long_description.startswith("Popular talks. Popular talks.")
+
+
+def test_too_long_title_of_playlist_is_refused(make_scraper):
+    scraper, _ = make_scraper(playlist="570")
+    scraper.playlist_info = schemas.PlaylistInfo(
+        id="570",
+        title="When you need to feel awe about the world again",
+        description="Talks",
+    )
+    with pytest.raises(UsageError, match=r"title of the playlist.*47/30.*--title"):
+        scraper.compute_metadata()
+
+
+def test_too_long_title_from_topic_is_refused(make_scraper):
+    scraper, _ = make_scraper(topics="artificial intelligence")
+    with pytest.raises(UsageError, match=r"name of the topic.*--title"):
+        scraper.compute_metadata()
+
+
+def test_too_long_default_title_is_replaced_by_the_one_given(make_scraper):
+    scraper, _ = make_scraper(topics="artificial intelligence", title="AI from TED")
+    scraper.compute_metadata()
+    assert scraper.title == "AI from TED"
+
+
+def test_too_long_default_title_passes_without_metadata_checks(make_scraper):
+    scraper, _ = make_scraper(
+        topics="artificial intelligence", disable_metadata_checks=True
+    )
+    scraper.compute_metadata()
+    assert scraper.title == "Artificial intelligence from TED"
 
 
 def test_compute_zim_languages(make_scraper):

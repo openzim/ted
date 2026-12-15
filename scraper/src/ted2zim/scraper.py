@@ -25,7 +25,15 @@ from zimscraperlib.zim.metadata import (
 
 from ted2zim import languages as tedlang
 from ted2zim import listings, paths, plain, schemas
-from ted2zim.constants import ALL, MATCHING, NONE, ROOT_DIR, SCRAPER, get_logger
+from ted2zim.constants import (
+    ALL,
+    MATCHING,
+    NONE,
+    ROOT_DIR,
+    SCRAPER,
+    UsageError,
+    get_logger,
+)
 from ted2zim.media.cache import OptimizationCache
 from ted2zim.media.images import ImageFetcher
 from ted2zim.media.subtitles import fetch_subtitles
@@ -413,12 +421,34 @@ class Ted2Zim:
             topic = self.topics[0].replace("+", " ").strip()
             default_title = f"{topic.capitalize()} from TED"
             default_description = f"A selection of {topic} videos from TED"
-        self.title = self.title or default_title
+        if not self.title:
+            self._check_default_title(default_title)
+            self.title = default_title
         self.description, self.long_description = compute_descriptions(
             default_description=default_description,
             user_description=self.description,
             user_long_description=self.long_description,
         )
+
+    def _check_default_title(self, title: str):
+        """Fails when the title we would give the ZIM is not a valid one
+
+        A title is not shortened on behalf of the user: what is left of it rarely
+        makes a good one."""
+        if self.disable_metadata_checks:
+            return
+        try:
+            TitleMetadata(title)
+        except ValueError as exc:
+            origin = (
+                "the title of the playlist"
+                if self.mode == MODE_PLAYLIST
+                else "made from the name of the topic"
+            )
+            raise UsageError(
+                f"No title was given to the ZIM, and the default one, {origin}, "
+                f"cannot be used. {exc}. Please set a title with --title"
+            ) from None
 
     def compute_zim_languages(self, talks: Sequence[Talk]) -> list[str]:
         """ISO-639-3 codes of the languages of the ZIM, most important first
@@ -1039,6 +1069,9 @@ class Ted2Zim:
         try:
             self.progress.start_phase("Listing talks", 1, share=LISTING_SHARE)
             slugs = self.list_slugs()
+            # before the details of talks are fetched: it fails on a default title
+            # which cannot be used, and talks are not needed to tell
+            self.compute_metadata()
             logger.info(f"{len(slugs)} talk(s) listed, fetching their details")
             self.progress.start_phase(
                 "Describing talks", len(slugs), share=DESCRIBING_SHARE
@@ -1053,7 +1086,6 @@ class Ted2Zim:
                 raise ValueError("None of the talks listed could be found on TED")
             logger.info(f"{len(talks)} talk(s) to add to the ZIM")
 
-            self.compute_metadata()
             self.zim_languages = self.compute_zim_languages(talks)
 
             self.output = output = self.create_output()

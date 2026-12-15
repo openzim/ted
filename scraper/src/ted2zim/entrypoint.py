@@ -7,6 +7,7 @@ from ted2zim.constants import (
     NAME,
     NONE,
     SCRAPER,
+    UsageError,
     get_logger,
     set_debug,
 )
@@ -243,6 +244,9 @@ def main():
     except TedBlockedError as exc:
         logger.error(f"FAILED. {exc}")
         raise SystemExit(EXIT_CODE_BLOCKED) from None
+    except UsageError as exc:
+        logger.error(f"FAILED. {exc}")
+        raise SystemExit(1) from None
     except Exception as exc:
         # the traceback of a fatal error is always worth having: the run has to
         # be started again anyway to get it otherwise
