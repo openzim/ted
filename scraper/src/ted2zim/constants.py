@@ -40,3 +40,10 @@ def set_debug(debug):
 def get_logger():
     """configured logger respecting DEBUG flag"""
     return lib_getLogger(NAME, level=logging.DEBUG if Global.debug else logging.INFO)
+
+
+class UsageError(Exception):
+    """A run which cannot succeed with the options it was given
+
+    Its message tells the user what to change: it is reported as is, without the
+    traceback other errors come with."""

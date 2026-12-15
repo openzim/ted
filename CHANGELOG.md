@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A playlist or a topic whose default title is longer than the 30 characters a ZIM title can have is refused before the details of talks are fetched, with a message asking for `--title` instead of a traceback
 - **BREAKING** ZIMs embed a Vue.js application reading JSON files, instead of one HTML page per talk: paths of talk pages change (`index.html#/talks/<slug>`, and `plain/talks/<slug>.html` for their plain version), paths of subtitles change (`videos/<id>/subs/<language>.vtt`)
 - The new interface turns dark when the system of the reader asks for it, as the former pages did
 - Repository is split in a Python scraper (`scraper/`) and a Vue.js user interface (`ui/`), like other openZIM scrapers

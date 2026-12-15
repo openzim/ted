@@ -1,10 +1,11 @@
+import logging
 import sys
 
 import pytest
 
 from ted2zim import entrypoint
 from ted2zim import scraper as scraper_module
-from ted2zim.constants import EXIT_CODE_BLOCKED
+from ted2zim.constants import EXIT_CODE_BLOCKED, UsageError
 from ted2zim.multi import entrypoint as multi_entrypoint
 from ted2zim.ted.client import TedBlockedError
 
@@ -167,6 +168,22 @@ def test_failure_exits_with_1(run_cli, tmp_path):
     run_cli.calls["error"] = RuntimeError("No talk could be fetched")
     code = run_cli("--topics", "a", "--name", "x", "--tmp-dir", str(tmp_path))
     assert code == 1
+
+
+def test_usage_error_is_reported_without_traceback(run_cli, tmp_path, monkeypatch):
+    errors: list[str] = []
+    tracebacks: list[object] = []
+    monkeypatch.setattr(
+        logging.Logger, "error", lambda _, message: errors.append(message)
+    )
+    monkeypatch.setattr(
+        logging.Logger, "exception", lambda _, exc: tracebacks.append(exc)
+    )
+    run_cli.calls["error"] = UsageError("Please set a title with --title")
+    code = run_cli("--playlist", "570", "--name", "x", "--tmp-dir", str(tmp_path))
+    assert code == 1
+    assert errors == ["FAILED. Please set a title with --title"]
+    assert not tracebacks
 
 
 def test_blockage_has_its_own_exit_code(run_cli, tmp_path):

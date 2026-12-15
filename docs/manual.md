@@ -49,7 +49,7 @@ Encoding is what takes most of the time. With `--optimization-cache`, encoded vi
 `--title` (30 characters at most), `--description` (80 at most) and `--long-description` are based on the selection when they are not given. `--creator`, `--publisher` and `--tags` set the corresponding metadata.
 
 > [!NOTE]
-> The title of a playlist ZIM defaults to the title of the playlist, which is often longer than 30 characters: pass a shorter `--title` then.
+> The title of a playlist ZIM defaults to the title of the playlist, which is often longer than 30 characters, and so is the default title of a topic with a long name. Titles are never shortened for you: `ted2zim` stops and asks for a `--title` then.
 
 `--disable-metadata-checks` skips the checks of metadata against openZIM conventions.
 
